@@ -1,0 +1,30 @@
+# Xcode
+build/
+DerivedData/
+*.xcarchive
+*.ipa
+*.dSYM.zip
+*.dSYM
+xcuserdata/
+*.xcuserstate
+*.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.xcarchive
+
+# macOS
+.DS_Store
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# 词库（可选：如果不想把生成的 sqlite 纳入版本控制）
+# Keyboard/Resources/lexicon.sqlite
+
+# 临时文件
+*.tmp
+*.log
+lk.tmp

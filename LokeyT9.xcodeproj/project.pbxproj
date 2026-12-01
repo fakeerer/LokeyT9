@@ -1,0 +1,428 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A1000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000001; };
+		A1000002 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000002; };
+		A1000003 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000003; };
+		A1000004 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000004; };
+		A1000005 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000005; };
+		A1000006 /* KeyboardTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000006; };
+		A1000007 /* KeyButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000007; };
+		A1000008 /* CandidateBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000008; };
+		A1000009 /* T9GridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000009; };
+		A100000A /* T9Mapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000A; };
+		A100000B /* PinyinSyllable.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000B; };
+		A100000C /* PinyinSegmenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000C; };
+		A100000D /* Lexicon.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000D; };
+		A100000E /* UserLexicon.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000E; };
+		A100000F /* T9Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000F; };
+		A1000010 /* KeyboardSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000010; };
+		A1000011 /* BuiltinLexicon.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000011; };
+		A1000012 /* FuzzyPinyin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000012; };
+		A1000013 /* ScriptConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000013; };
+		A1000014 /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000014; };
+		A1000015 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000015; };
+		A1000016 /* lexicon.sqlite in Resources */ = {isa = PBXBuildFile; fileRef = B1000016; };
+		A1000017 /* Keyboard.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = C1000001; };
+		A1000018 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = B1000017; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D1000001 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E1000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F1000001;
+			remoteInfo = Keyboard;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		B1000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		B1000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		B1000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B1000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		B1000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
+		B1000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardTheme.swift; sourceTree = "<group>"; };
+		B1000007 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyButton.swift; sourceTree = "<group>"; };
+		B1000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CandidateBar.swift; sourceTree = "<group>"; };
+		B1000009 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T9GridView.swift; sourceTree = "<group>"; };
+		B100000A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T9Mapping.swift; sourceTree = "<group>"; };
+		B100000B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinyinSyllable.swift; sourceTree = "<group>"; };
+		B100000C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinyinSegmenter.swift; sourceTree = "<group>"; };
+		B100000D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lexicon.swift; sourceTree = "<group>"; };
+		B100000E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserLexicon.swift; sourceTree = "<group>"; };
+		B100000F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T9Engine.swift; sourceTree = "<group>"; };
+		B1000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSettings.swift; sourceTree = "<group>"; };
+		B1000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinLexicon.swift; sourceTree = "<group>"; };
+		B1000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuzzyPinyin.swift; sourceTree = "<group>"; };
+		B1000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptConverter.swift; sourceTree = "<group>"; };
+		B1000014 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
+		B1000015 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
+		B1000016 = {isa = PBXFileReference; lastKnownFileType = file; path = lexicon.sqlite; sourceTree = "<group>"; };
+		B1000017 = {isa = PBXFileReference; lastKnownFileType = sourcecode.text-based-dylib-definition; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
+		C1000001 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Keyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C1000002 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LokeyT9.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C1000003 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C1000004 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LokeyT9.entitlements; sourceTree = "<group>"; };
+		C1000005 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LokeyKeyboard.entitlements; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F2000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000018 /* libsqlite3.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F2000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000018 /* libsqlite3.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		G1000001 = {
+			isa = PBXGroup;
+			children = (
+				G1000002 /* App */,
+				G1000003 /* Keyboard */,
+				G1000004 /* Frameworks */,
+				G1000005 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		G1000002 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				B1000001, B1000002, B1000003, B1000004,
+				C1000003, C1000004,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		G1000003 /* Keyboard */ = {
+			isa = PBXGroup;
+			children = (
+				B1000005,
+				G1000006 /* Views */,
+				G1000007 /* Engine */,
+				G1000008 /* Features */,
+				G1000009 /* Resources */,
+				C1000005,
+			);
+			path = Keyboard;
+			sourceTree = "<group>";
+		};
+		G1000006 /* Views */ = {
+			isa = PBXGroup;
+			children = (B1000006, B1000007, B1000008, B1000009);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		G1000007 /* Engine */ = {
+			isa = PBXGroup;
+			children = (B100000A, B100000B, B100000C, B100000D, B100000E, B100000F, B1000010, B1000011);
+			path = Engine;
+			sourceTree = "<group>";
+		};
+		G1000008 /* Features */ = {
+			isa = PBXGroup;
+			children = (B1000012, B1000013, B1000014, B1000015);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		G1000009 /* Resources */ = {
+			isa = PBXGroup;
+			children = (B1000016);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		G1000004 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (B1000017);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		G1000005 /* Products */ = {
+			isa = PBXGroup;
+			children = (C1000002, C1000001);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F1000001 /* Keyboard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = H1000002;
+			buildPhases = (
+				F3000002 /* Sources */,
+				F2000002 /* Frameworks */,
+				F4000002 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = Keyboard;
+			productName = Keyboard;
+			productReference = C1000001;
+			productType = "com.apple.product-type.app-extension";
+		};
+		F1000002 /* LokeyT9 */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = H1000001;
+			buildPhases = (
+				F3000001 /* Sources */,
+				F2000001 /* Frameworks */,
+				F4000001 /* Resources */,
+				F5000001 /* Embed App Extensions */,
+			);
+			buildRules = ();
+			dependencies = (
+				D2000001,
+			);
+			name = LokeyT9;
+			productName = LokeyT9;
+			productReference = C1000002;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E1000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					F1000001 = { CreatedOnToolsVersion = 15.0; };
+					F1000002 = { CreatedOnToolsVersion = 15.0; };
+				};
+			};
+			buildConfigurationList = H1000003;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (zh_CN, en, Base);
+			mainGroup = G1000001;
+			productRefGroup = G1000005;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (F1000002, F1000001);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F4000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F4000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000016 /* lexicon.sqlite in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F3000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000001, A1000002, A1000003, A1000004,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F3000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000005, A1000006, A1000007, A1000008, A1000009,
+				A100000A, A100000B, A100000C, A100000D, A100000E,
+				A100000F, A1000010, A1000011, A1000012, A1000013,
+				A1000014, A1000015,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F5000001 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A1000017 /* Keyboard.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		I1000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = ("DEBUG=1", "$(inherited)");
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		I1000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		I1000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/LokeyT9.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lokeyt9.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		I1000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/LokeyT9.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lokeyt9.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		I1000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Keyboard/LokeyKeyboard.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Keyboard/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lokeyt9.app.keyboard;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		I1000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Keyboard/LokeyKeyboard.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Keyboard/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lokeyt9.app.keyboard;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		H1000001 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (I1000003, I1000004);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		H1000002 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (I1000005, I1000006);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		H1000003 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (I1000001, I1000002);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E1000001 /* Project object */;
+}

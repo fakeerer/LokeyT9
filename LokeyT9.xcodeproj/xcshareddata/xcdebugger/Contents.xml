@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>LastUpgradeCheck</key>
+	<integer>1500</integer>
+	<key>TargetAttributes</key>
+	<dict>
+		<key>F1000001</key>
+		<dict>
+			<key>CreatedOnToolsVersion</key>
+			<string>15.0</string>
+		</dict>
+		<key>F1000002</key>
+		<dict>
+			<key>CreatedOnToolsVersion</key>
+			<string>15.0</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

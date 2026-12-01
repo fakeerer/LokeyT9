@@ -1,0 +1,136 @@
+name: Swift Lint
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  check:
+    name: 语法与结构检查
+    runs-on: macos-14
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查 Swift 文件数量
+        run: |
+          echo "Swift 文件："
+          find . -name "*.swift" | sort
+          echo
+          COUNT=$(find . -name "*.swift" | wc -l | tr -d ' ')
+          echo "共 $COUNT 个文件"
+          if [ "$COUNT" -lt 15 ]; then
+            echo "::error::Swift 文件数量异常"
+            exit 1
+          fi
+
+      - name: 检查关键文件存在
+        run: |
+          MISSING=0
+          for f in \
+            App/AppDelegate.swift \
+            App/ContentView.swift \
+            App/SettingsView.swift \
+            Keyboard/KeyboardViewController.swift \
+            Keyboard/Views/T9GridView.swift \
+            Keyboard/Views/CandidateBar.swift \
+            Keyboard/Engine/T9Engine.swift \
+            Keyboard/Engine/Lexicon.swift \
+            Keyboard/Info.plist \
+            App/Info.plist \
+            LokeyT9.xcodeproj/project.pbxproj
+          do
+            if [ ! -f "$f" ]; then
+              echo "::error::缺少 $f"
+              MISSING=1
+            fi
+          done
+          if [ "$MISSING" -eq 1 ]; then exit 1; fi
+          echo "所有关键文件存在"
+
+      - name: 校验 plist 格式
+        run: |
+          for p in App/Info.plist Keyboard/Info.plist \
+                   App/LokeyT9.entitlements Keyboard/LokeyKeyboard.entitlements; do
+            echo "检查 $p"
+            plutil -lint "$p" || exit 1
+          done
+
+      - name: 校验键盘扩展 Info.plist 必需项
+        run: |
+          python3 - <<'PY'
+          import plistlib, sys
+
+          with open('Keyboard/Info.plist','rb') as f:
+              info = plistlib.load(f)
+
+          ext = info.get('NSExtension')
+          if not ext:
+              sys.exit('Keyboard/Info.plist 缺少 NSExtension')
+          if ext.get('NSExtensionPointIdentifier') != 'com.apple.keyboard-service':
+              sys.exit('NSExtensionPointIdentifier 必须是 com.apple.keyboard-service')
+          principal = ext.get('NSExtensionPrincipalClass', '')
+          if 'KeyboardViewController' not in principal:
+              sys.exit('NSExtensionPrincipalClass 必须指向 KeyboardViewController')
+
+          attrs = ext.get('NSExtensionAttributes', {})
+          if 'PrimaryLanguage' not in attrs:
+              sys.exit('缺少 NSExtensionAttributes.PrimaryLanguage')
+          print('键盘扩展声明校验通过')
+          print('  PrimaryLanguage:', attrs.get('PrimaryLanguage'))
+          print('  RequestsOpenAccess:', attrs.get('RequestsOpenAccess'))
+          PY
+
+      - name: 校验 App Group 一致性
+        run: |
+          python3 - <<'PY'
+          import plistlib, re, sys
+
+          groups = {}
+          for name, path in (
+              ('App', 'App/LokeyT9.entitlements'),
+              ('Keyboard', 'Keyboard/LokeyKeyboard.entitlements')):
+              with open(path,'rb') as f:
+                  d = plistlib.load(f)
+              g = d.get('com.apple.security.application-groups', [])
+              groups[name] = g
+              print(f'{name}: {g}')
+
+          if groups['App'] != groups['Keyboard']:
+              sys.exit('两个 target 的 App Group 不一致')
+
+          # 源码里的常量必须一致
+          src = open('Keyboard/Engine/KeyboardSettings.swift', encoding='utf-8').read()
+          m = re.search(r'appGroupID\s*=\s*"([^"]+)"', src)
+          if not m:
+              sys.exit('KeyboardSettings 中找不到 appGroupID')
+          code_group = m.group(1)
+          print('源码 appGroupID:', code_group)
+          if groups['App'] and code_group not in groups['App']:
+              sys.exit(f'源码 appGroupID({code_group}) 与 entitlements 不一致')
+          print('App Group 一致性校验通过')
+          PY
+
+      - name: 校验 pbxproj 结构
+        run: |
+          python3 - <<'PY'
+          import sys
+          p = 'LokeyT9.xcodeproj/project.pbxproj'
+          s = open(p, encoding='utf-8').read()
+
+          required = [
+              'PBXProject', 'PBXNativeTarget', 'PBXSourcesBuildPhase',
+              'Application', 'app-extension'
+          ]
+          for k in required:
+              if k not in s:
+                  sys.exit(f'pbxproj 缺少 {k}')
+
+          # 大括号平衡
+          if s.count('{') != s.count('}'):
+              sys.exit('pbxproj 大括号不平衡')
+          print('pbxproj 结构校验通过')
+          print('  文件引用数:', s.count('PBXFileReference'))
+          print('  构建文件数:', s.count('PBXBuildFile'))
+          PY

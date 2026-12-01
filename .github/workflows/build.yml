@@ -1,0 +1,121 @@
+name: Build Unsigned IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build LokeyT9
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Build lexicon if missing
+        run: |
+          if [ ! -f Keyboard/Resources/lexicon.sqlite ]; then
+            echo "lexicon.sqlite 缺失，正在生成内置词库..."
+            python3 tools/build_lexicon.py --output Keyboard/Resources/lexicon.sqlite
+          else
+            echo "已有 lexicon.sqlite，跳过"
+            ls -lh Keyboard/Resources/lexicon.sqlite
+          fi
+
+      - name: Build Archive (no code signing)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project LokeyT9.xcodeproj \
+            -scheme LokeyT9 \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/LokeyT9.xcarchive" \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            | xcpretty || \
+          xcodebuild \
+            -project LokeyT9.xcodeproj \
+            -scheme LokeyT9 \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/LokeyT9.xcarchive" \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
+
+      - name: Locate .app
+        id: locate
+        run: |
+          APP_PATH=$(find build/LokeyT9.xcarchive/Products -name "*.app" -maxdepth 3 | head -n 1)
+          echo "找到: $APP_PATH"
+          echo "app_path=$APP_PATH" >> $GITHUB_OUTPUT
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::未找到 .app"
+            exit 1
+          fi
+
+      - name: Strip app signature (for re-sign later)
+        run: |
+          APP="${{ steps.locate.outputs.app_path }}"
+          rm -rf "$APP/_CodeSignature" || true
+          rm -rf "$APP/PlugIns"/*/_CodeSignature || true
+          find "$APP" -name "embedded.mobileprovision" -delete || true
+          echo "已清理旧签名"
+
+      - name: Package IPA
+        run: |
+          APP="${{ steps.locate.outputs.app_path }}"
+          rm -rf Payload LokeyT9.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qr LokeyT9-unsigned.ipa Payload
+          ls -lh LokeyT9-unsigned.ipa
+          unzip -l LokeyT9-unsigned.ipa | head -n 30
+
+      - name: Verify IPA structure
+        run: |
+          echo "=== Payload 结构 ==="
+          unzip -l LokeyT9-unsigned.ipa | grep -E "\.app(/|$)" | head -n 40
+          echo
+          echo "=== 检查键盘扩展 ==="
+          unzip -l LokeyT9-unsigned.ipa | grep -i "appex" | head -n 20
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LokeyT9-unsigned-ipa
+          path: LokeyT9-unsigned.ipa
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build/**/*.log
+            ~/Library/Logs/**/*.log
+          retention-days: 7
+          if-no-files-found: ignore
