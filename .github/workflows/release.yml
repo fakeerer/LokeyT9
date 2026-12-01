@@ -12,7 +12,7 @@ permissions:
 jobs:
   release:
     name: Release LokeyT9
-    runs-on: macos-14
+    runs-on: macos-13
 
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +22,41 @@ jobs:
           if [ ! -f Keyboard/Resources/lexicon.sqlite ]; then
             python3 tools/build_lexicon.py --output Keyboard/Resources/lexicon.sqlite
           fi
+
+      - name: Generate shared scheme
+        run: |
+          mkdir -p LokeyT9.xcodeproj/xcshareddata/xcschemes
+          cat > LokeyT9.xcodeproj/xcshareddata/xcschemes/LokeyT9.xcscheme <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <Scheme LastUpgradeVersion="1500" version="1.7">
+             <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
+                <BuildActionEntries>
+                   <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
+                      <BuildableReference
+                         BuildableIdentifier="primary"
+                         BlueprintIdentifier="F1000002"
+                         BuildableName="LokeyT9.app"
+                         BlueprintName="LokeyT9"
+                         ReferencedContainer="container:LokeyT9.xcodeproj">
+                      </BuildableReference>
+                   </BuildActionEntry>
+                </BuildActionEntries>
+             </BuildAction>
+             <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" debugServiceExtension="internal" allowLocationSimulation="YES">
+                <BuildableProductRunnable runnableDebuggingMode="0">
+                   <BuildableReference
+                      BuildableIdentifier="primary"
+                      BlueprintIdentifier="F1000002"
+                      BuildableName="LokeyT9.app"
+                      BlueprintName="LokeyT9"
+                      ReferencedContainer="container:LokeyT9.xcodeproj">
+                   </BuildableReference>
+                </BuildableProductRunnable>
+             </LaunchAction>
+             <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES">
+             </ArchiveAction>
+          </Scheme>
+          EOF
 
       - name: Archive
         run: |
@@ -44,7 +79,7 @@ jobs:
           rm -rf Payload LokeyT9-unsigned.ipa
           mkdir -p Payload
           cp -R "$APP" Payload/
-          rm -rf Payload/*.app/_CodeSignature
+          find Payload -name "_CodeSignature" -type d -exec rm -rf {} + 2>/dev/null || true
           zip -qr LokeyT9-unsigned.ipa Payload
 
       - name: Create Release
@@ -58,12 +93,12 @@ jobs:
             未签名 IPA，需自行签名后安装。
 
             ### 签名方式
-            1. **全能签 / ESign**：导入 → 用自己证书签名 → 安装
+            1. **全能签 / ESign**：导入 → 用自己证书签名 → 安装（记得勾选 App Groups）
             2. **TrollStore**（iOS ≤16.6.1 或 17.0）：直接安装，无需签名
-            3. **AltStore / Sideloadly**：用 Apple ID 免费签名
+            3. **AltStore / Sideloadly**：用 Apple ID 免费签名，7 天有效
 
             ### 功能
-            - 九键拼音输入（多音节切分、简拼、前缀预测）
+            - 九键拼音（多音节切分、简拼、前缀预测）
             - 模糊音、简繁转换、快捷短语
             - 用户词频学习
             - Apple 官方键盘样式
