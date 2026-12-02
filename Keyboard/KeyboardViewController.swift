@@ -129,7 +129,7 @@ public final class KeyboardViewController: UIInputViewController {
             self?.cycleMode()
         }
         gridView.onDismiss = { [weak self] in
-            self?.dismissKeyboard()
+            self?.hideKeyboard()
         }
         gridView.onPunctuation = { [weak self] symbol in
             self?.textDocumentProxy.insertText(symbol)
@@ -139,9 +139,21 @@ public final class KeyboardViewController: UIInputViewController {
     }
 
     private func observeAppearance() {
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _) in
-            self.applyAppearance()
-            self.gridView.applyAppearance(self.traitCollection.userInterfaceStyle, mode: self.currentMode)
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (vc: KeyboardViewController, _) in
+                vc.applyAppearance()
+                vc.gridView.applyAppearance(vc.traitCollection.userInterfaceStyle, mode: vc.currentMode)
+            }
+        }
+        // iOS 16 及以下：traitCollectionDidChange 里处理
+    }
+
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard #unavailable(iOS 17.0) else { return }
+        if previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle {
+            applyAppearance()
+            gridView.applyAppearance(traitCollection.userInterfaceStyle, mode: currentMode)
         }
     }
 
@@ -215,7 +227,8 @@ public final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func dismissKeyboard() {
+    /// 注意：不能叫 dismissKeyboard()，那会和 UIInputViewController 自带方法撞名。
+    private func hideKeyboard() {
         advanceToNextInputMode()
     }
 

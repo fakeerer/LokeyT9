@@ -13,7 +13,7 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             SettingsView()
-                .navigationTitle("LokeyT9 九键")
+                .navigationTitle("狐狸 · 九键设置")
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -44,8 +44,8 @@ struct OnboardingView: View {
 
     private let steps: [(String, String)] = [
         ("1", "打开「设置」→「通用」→「键盘」→「键盘」"),
-        ("2", "点「添加新键盘」→ 选择「LokeyT9」"),
-        ("3", "点进「LokeyT9」→ 打开「允许完全访问」"),
+        ("2", "点「添加新键盘」→ 选择「狐狸」"),
+        ("3", "点进「狐狸」→ 打开「允许完全访问」"),
         ("4", "在输入时点左下角地球键切换键盘"),
     ]
 

@@ -4,78 +4,85 @@
 //
 //  设置页：所有开关直接写 App Group，键盘扩展实时读取。
 //
+//  说明：这里不用 .onChange(of:) —— 双参数闭包是 iOS 17+ 才有的签名，
+//  本 App 部署目标 16.0。改为「自定义 Binding」，设值当刻就落盘，
+//  既兼容 iOS 16，也比 onChange 少一层状态同步。
+//
 
 import SwiftUI
 
 struct SettingsView: View {
-    @State private var enableJianpin: Bool
-    @State private var enableFuzzy: Bool
-    @State private var enableTraditional: Bool
-    @State private var enableHaptics: Bool
-    @State private var hapticStrength: Double
-    @State private var showNumberRow: Bool
-    @State private var periodOnDoubleSpace: Bool
+    private let settings = KeyboardSettings()
+
     @State private var shortcuts: [String: String]
     @State private var newTrigger: String = ""
     @State private var newExpansion: String = ""
 
-    private let settings = KeyboardSettings()
+    // 有震动的本地镜像，用于显示/隐藏强度滑杆（不落盘，只影响这一屏的 UI）
+    @State private var enableHapticsMirror: Bool = false
 
     init() {
         let s = KeyboardSettings()
-        _enableJianpin = State(initialValue: s.enableJianpin)
-        _enableFuzzy = State(initialValue: s.enableFuzzy)
-        _enableTraditional = State(initialValue: s.enableTraditional)
-        _enableHaptics = State(initialValue: s.enableHaptics)
-        _hapticStrength = State(initialValue: s.hapticStrength)
-        _showNumberRow = State(initialValue: s.showNumberRow)
-        _periodOnDoubleSpace = State(initialValue: s.periodOnDoubleSpace)
         _shortcuts = State(initialValue: s.shortcuts)
+        _enableHapticsMirror = State(initialValue: s.enableHaptics)
+    }
+
+    // MARK: - 即时落盘的 Binding 工厂
+
+    /// 读：每次从 App Group 取最新值；写：立刻写回 App Group。
+    private func binding(_ keyPath: ReferenceWritableKeyPath<KeyboardSettings, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { settings[keyPath: keyPath] },
+            set: { settings[keyPath: keyPath] = $0 }
+        )
+    }
+
+    private var hapticStrengthBinding: Binding<Double> {
+        Binding(
+            get: { settings.hapticStrength },
+            set: { settings.hapticStrength = $0 }
+        )
     }
 
     var body: some View {
         Form {
             // 输入方式
             Section {
-                Toggle("简拼输入（zg → 中国）", isOn: $enableJianpin)
-                    .onChange(of: enableJianpin) { _, v in settings.enableJianpin = v }
-
-                Toggle("模糊音（zh/z、n/l、an/ang）", isOn: $enableFuzzy)
-                    .onChange(of: enableFuzzy) { _, v in settings.enableFuzzy = v }
-
-                Toggle("繁体输出", isOn: $enableTraditional)
-                    .onChange(of: enableTraditional) { _, v in settings.enableTraditional = v }
+                Toggle("简拼输入（zg → 中国）", isOn: binding(\.enableJianpin))
+                Toggle("模糊音（zh/z、n/l、an/ang）", isOn: binding(\.enableFuzzy))
+                Toggle("繁体输出", isOn: binding(\.enableTraditional))
             } header: {
                 Text("输入方式")
             }
 
             // 键盘行为
             Section {
-                Toggle("显示数字行", isOn: $showNumberRow)
-                    .onChange(of: showNumberRow) { _, v in settings.showNumberRow = v }
-
-                Toggle("双击空格输入句号", isOn: $periodOnDoubleSpace)
-                    .onChange(of: periodOnDoubleSpace) { _, v in settings.periodOnDoubleSpace = v }
+                Toggle("显示数字行", isOn: binding(\.showNumberRow))
+                Toggle("双击空格输入句号", isOn: binding(\.periodOnDoubleSpace))
             } header: {
                 Text("键盘行为")
             }
 
             // 震动
             Section {
-                Toggle("按键震动", isOn: $enableHaptics)
-                    .onChange(of: enableHaptics) { _, v in settings.enableHaptics = v }
+                Toggle("按键震动", isOn: Binding(
+                    get: { settings.enableHaptics },
+                    set: { newValue in
+                        settings.enableHaptics = newValue
+                        enableHapticsMirror = newValue
+                    }
+                ))
 
-                if enableHaptics {
+                if enableHapticsMirror {
                     VStack(alignment: .leading) {
                         HStack {
                             Text("强度")
                             Spacer()
-                            Text("\(Int(hapticStrength * 100))%")
+                            Text("\(Int(settings.hapticStrength * 100))%")
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
                         }
-                        Slider(value: $hapticStrength, in: 0...1, step: 0.05)
-                            .onChange(of: hapticStrength) { _, v in settings.hapticStrength = v }
+                        Slider(value: hapticStrengthBinding, in: 0...1, step: 0.05)
                     }
                 }
             } header: {
@@ -123,17 +130,10 @@ struct SettingsView: View {
             } header: {
                 Text("快捷短语")
             } footer: {
-                Text("内置：rq → 日期，sj → 时间，xq → 星期")
-            }
-
-            // 关于
-            Section {
-                LabeledContent("版本", value: "1.0.0")
-                LabeledContent("词库", value: "\(Lexicon().entryCount) 条")
-            } header: {
-                Text("关于")
+                Text("输入触发词后按空格，会自动替换成右边的文本。支持 {date}、{time}、{weekday}。")
             }
         }
+        .navigationTitle("设置")
     }
 }
 
