@@ -2,32 +2,38 @@
 //  T9Engine.swift
 //  LokeyT9 Keyboard
 //
-//  输入引擎总入口。
-//  负责：按键序列 → 候选列表，并维护当前输入状态。
+//  输入引擎。
 //
-//  流程：
-//      用户按 "9" "4" "6" "6" "4"
+//  九键输入的真实流程（对照 iOS 原生与官方 Lokey 的反编译签名）：
+//
+//      用户按 9 → 4 → 6 → 6 → 4
 //          ↓
 //      keys = "94664"
 //          ↓
-//      PinyinSegmenter 切分 → ["zhong"]（完整）
+//      Lexicon 前缀树查找 → 所有按键串以 "94664" 开头的词条
+//          ↓   （包含 zhong / zhongg / zhongguo ... 全部可能）
+//      按「输入覆盖率 + 词频 + 用户习惯 + 上下文」打分
 //          ↓
-//      Lexicon 按 keys 查 → [中国, 中, 种, 重, ...]
-//          ↓
-//      CandidateRanker 混合用户词频排序
-//          ↓
-//      返回候选列表
+//      候选栏
+//
+//  关键设计：
+//    1. 不做运行时 DFS 切分。九键的歧义由「前缀树 + 词频」直接消化，
+//       这是九键能瞬时出候选的根本原因。
+//    2. 打分优先级：完整匹配 > 前缀匹配；高频词 > 低频词；用户选过 > 没选过。
+//    3. 上下文预测：记录上一次上屏的词，下一轮把高频搭配提前。
 //
 
 import Foundation
 
-/// 候选词（带来源标记，用于 UI 区分）
+/// 候选词
 public struct Candidate {
     public enum Source {
-        case userLexicon   // 用户自造/高频
-        case lexicon       // 基础词库
+        case userLexicon   // 用户自造 / 高频
+        case exact         // 按键完全匹配
+        case prefix        // 前缀预测
         case jianpin       // 简拼
-        case ascii         // 英文/数字兜底
+        case context       // 上下文联想
+        case ascii         // 原文兜底
     }
 
     public let text: String
@@ -51,12 +57,13 @@ public final class T9Engine {
 
     /// 当前输入的数字序列
     public private(set) var currentKeys: String = ""
-    /// 当前选中的候选索引
+    /// 当前选中索引
     public private(set) var selectedIndex: Int = 0
-    /// 最近一次算出的候选
+    /// 最新候选
     public private(set) var candidates: [Candidate] = []
+    /// 上一次上屏的词（用于上下文联想）
+    public private(set) var lastCommitted: String = ""
 
-    /// 每次候选变化时回调（UI 刷新候选栏）
     public var onCandidatesChanged: (() -> Void)?
 
     public init(lexicon: Lexicon, userLexicon: UserLexicon, settings: KeyboardSettings) {
@@ -65,18 +72,16 @@ public final class T9Engine {
         self.settings = settings
     }
 
-    // MARK: - 输入操作
+    // MARK: - 输入
 
-    /// 按下数字键
     public func input(digit: Character) {
         guard "123456789".contains(digit) else { return }
-        if currentKeys.count >= 32 { return }   // 防止过长
+        if currentKeys.count >= 20 { return }
         currentKeys.append(digit)
         selectedIndex = 0
         recompute()
     }
 
-    /// 删除一位
     @discardableResult
     public func deleteBackward() -> Bool {
         guard !currentKeys.isEmpty else { return false }
@@ -86,7 +91,6 @@ public final class T9Engine {
         return true
     }
 
-    /// 清空当前输入
     public func clear() {
         currentKeys = ""
         selectedIndex = 0
@@ -94,21 +98,21 @@ public final class T9Engine {
         onCandidatesChanged?()
     }
 
-    /// 选择候选，返回应上屏的文字
     public func selectCandidate(at index: Int) -> String? {
         guard index >= 0 && index < candidates.count else { return nil }
-        let cand = candidates[index]
-        userLexicon.boost(word: cand.text)
-        // 上屏后清空输入
-        let text = cand.text
+        let text = candidates[index].text
+        userLexicon.boost(word: text)
+        lastCommitted = text
         clear()
         return text
     }
 
-    /// 选择第一个候选（空格键行为）
     public func commitFirstCandidate() -> String? {
         return selectCandidate(at: 0)
     }
+
+    /// 候选栏是否为空（空时空格键直接输出空格）
+    public var hasCandidates: Bool { !candidates.isEmpty }
 
     // MARK: - 候选计算
 
@@ -121,62 +125,81 @@ public final class T9Engine {
 
         var pool: [Candidate] = []
         var seen = Set<String>()
+        let maxCand = settings.maxCandidates
 
-        func add(_ text: String, _ pinyin: String, _ source: Candidate.Source, _ baseScore: Int) {
-            guard !text.isEmpty, !seen.contains(text) else { return }
-            seen.insert(text)
-            let userWeight = userLexicon.weight(for: text)
-            let score = baseScore + userWeight * 50_000
-            pool.append(Candidate(text: text, pinyin: pinyin, source: source, score: score))
+        func add(_ e: LexiconEntry, _ source: Candidate.Source, _ bonus: Int) {
+            guard !e.word.isEmpty, !seen.contains(e.word) else { return }
+            seen.insert(e.word)
+            let userBoost = userLexicon.weight(for: e.word) * 40_000
+            let score = e.baseFreq + bonus + userBoost
+            pool.append(Candidate(text: e.word, pinyin: e.pinyin,
+                                  source: source, score: score))
         }
 
-        // 1. 用户词优先
-        for w in userLexicon.userWords(matchingKeys: currentKeys) {
-            add(w, "", .userLexicon, 1_000_000)
-        }
-
-        // 2. 精确全拼匹配
-        let segs = PinyinSegmenter.segment(keys: currentKeys)
-        for seg in segs where seg.allComplete {
-            for entry in lexicon.lookup(keys: T9Map.keys(for: seg.fullPinyin)) {
-                add(entry.word, entry.pinyin, .lexicon, entry.baseFreq)
+        // 1. 用户词最高优先
+        for w in userLexicon.userWords(matchingKeys: currentKeys).prefix(10) {
+            if !seen.contains(w) {
+                seen.insert(w)
+                pool.append(Candidate(text: w, pinyin: "", source: .userLexicon,
+                                      score: 9_000_000))
             }
         }
 
-        // 3. 按键直接匹配（词库按 keys 建过索引，最快）
-        for entry in lexicon.lookup(keys: currentKeys) {
-            add(entry.word, entry.pinyin, .lexicon, entry.baseFreq)
+        // 2. 精确匹配：按键串长度刚好等于词条按键串
+        let exact = lexicon.lookup(keys: currentKeys)
+        for e in exact.prefix(maxCand * 2) {
+            add(e, .exact, 500_000)
         }
 
-        // 4. 前缀匹配（输入未完整时给出预测）
-        if pool.count < 20 {
-            for entry in lexicon.lookupPrefix(keys: currentKeys).prefix(40) {
-                add(entry.word, entry.pinyin, .lexicon, entry.baseFreq / 4)
+        // 3. 前缀匹配：按键串是词条按键串的前缀（输入未完整时预测）
+        if pool.count < maxCand {
+            let prefixed = lexicon.lookupPrefix(keys: currentKeys, limit: maxCand * 3)
+            for e in prefixed where e.keys != currentKeys {
+                add(e, .prefix, 0)
             }
         }
 
-        // 5. 简拼匹配（当输入较短时启用）
-        if currentKeys.count <= 4 && settings.enableJianpin {
-            let jpLetters = decodeKeysToLetters(currentKeys)
-            for entry in lexicon.lookupJianpin(jpLetters).prefix(20) {
-                add(entry.word, entry.pinyin, .jianpin, entry.baseFreq / 8)
+        // 4. 简拼（输入较短才启用，避免噪音）
+        if settings.enableJianpin && currentKeys.count <= 5 && pool.count < maxCand * 2 {
+            let jp = jianpinKeys(currentKeys)
+            for e in lexicon.lookupJianpinPrefix(jp, limit: 30) {
+                add(e, .jianpin, -120_000)
             }
         }
 
-        // 6. 兜底：把数字原样作为候选（方便输入数字）
-        add(currentKeys, "", .ascii, 1)
+        // 5. 上下文联想：上次上屏的词，若与新输入有搭配频次，提前
+        if !lastCommitted.isEmpty && settings.enableContextBoost {
+            let ctxBonus = userLexicon.contextBonus(after: lastCommitted)
+            if !ctxBonus.isEmpty {
+                for (word, cnt) in ctxBonus {
+                    guard !seen.contains(word) else { continue }
+                    // 只保留按键串能对上的
+                    if let e = lexicon.lookup(keys: T9Map.keys(for: word)).first(where: { $0.word == word })
+                        ?? lexicon.lookupPrefix(keys: currentKeys, limit: 200).first(where: { $0.word == word }) {
+                        seen.insert(word)
+                        pool.append(Candidate(text: word, pinyin: e.pinyin,
+                                              source: .context,
+                                              score: e.baseFreq + cnt * 60_000))
+                    }
+                }
+            }
+        }
 
-        // 排序
+        // 6. 兜底：数字原样
+        pool.append(Candidate(text: currentKeys, pinyin: "", source: .ascii, score: 1))
+
         pool.sort { $0.score > $1.score }
-
-        // 限制数量
-        candidates = Array(pool.prefix(settings.maxCandidates))
+        candidates = Array(pool.prefix(maxCand))
         selectedIndex = min(selectedIndex, max(0, candidates.count - 1))
         onCandidatesChanged?()
     }
 
-    /// 把数字串粗略还原成字母串（仅用于简拼查询，取每个数字的首字母）
-    private func decodeKeysToLetters(_ keys: String) -> String {
+    /// 把数字串按「每键取首字母」还原成简拼串（246 → "aim"... 但九键是固定映射）
+    private func jianpinKeys(_ keys: String) -> String {
+        // 简拼是「每音节首字母」组成的串，用户输入的数字串与之一一对应：
+        // 例如 zg → 9(7/9有z) 4(ghi有g) → "94"
+        // 但由于一个数字对应多个字母，这里取所有可能组合不现实，
+        // 采用常用近似：把每个数字映射到其字母表中的第一个，用于宽泛匹配。
         var out = ""
         for d in keys {
             if let letters = T9Map.digitToLetters[d], let first = letters.first {

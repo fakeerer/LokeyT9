@@ -22,6 +22,7 @@ public final class KeyboardSettings {
         public static let showNumberRow     = "showNumberRow"
         public static let autoCapitalize    = "autoCapitalize"
         public static let periodOnDoubleSpace = "periodOnDoubleSpace"
+        public static let enableContextBoost = "enableContextBoost"
         public static let shortcutTable     = "shortcutTable"
     }
 
@@ -44,6 +45,7 @@ public final class KeyboardSettings {
             Keys.showNumberRow: false,
             Keys.autoCapitalize: true,
             Keys.periodOnDoubleSpace: true,
+            Keys.enableContextBoost: true,
         ])
     }
 
@@ -97,6 +99,12 @@ public final class KeyboardSettings {
     public var periodOnDoubleSpace: Bool {
         get { defaults.bool(forKey: Keys.periodOnDoubleSpace) }
         set { defaults.set(newValue, forKey: Keys.periodOnDoubleSpace) }
+    }
+
+    /// 上下文联想：把上一次上屏词的常见后继提前
+    public var enableContextBoost: Bool {
+        get { defaults.bool(forKey: Keys.enableContextBoost) }
+        set { defaults.set(newValue, forKey: Keys.enableContextBoost) }
     }
 
     // MARK: - 快捷短语

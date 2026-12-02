@@ -2,25 +2,21 @@
 //  T9GridView.swift
 //  LokeyT9 Keyboard
 //
-//  九宫格主体。
+//  九宫格主体，严格对齐 iOS 原生中文九键。
 //
-//  布局（与 iOS 系统九键一致）：
+//  ┌─────────────────────────────────────┐
+//  │  1  ,   2 abc   3 def   │ ← 第一行（1 是标点）
+//  │  4 ghi  5 jkl   6 mno   │
+//  │  7 pqrs 8 tuv   9 wxyz  │
+//  ├─────────────────────────────────────┤
+//  │ 123  │ ⌨︎(地球) │ 空格(拼音串) │ 换行 │ ⌫ │
+//  └─────────────────────────────────────┘
 //
-//      ┌───┬───┬───┐
-//      │ 1 │ 2 │ 3 │     ← 数字页时显示符号；拼音页时 1-9 是字母
-//      ├───┼───┼───┤
-//      │ 4 │ 5 │ 6 │
-//      ├───┼───┼───┤
-//      │ 7 │ 8 │ 9 │
-//      ├───┴───┴───┤
-//      │ 🌐 0 ⌫ │     ← 底部功能行
-//      └───────────┘
-//
-//  拼音状态下：
-//      2=abc  3=def
-//      4=ghi  5=jkl  6=mno
-//      7=pqrs 8=tuv  9=wxyz
-//      1=标点，0=空格
+//  与原生一致的行为：
+//   - 1 键在拼音态是常用标点（，。？），长按出更多
+//   - 空格键上会显示当前输入的拼音（"zhong"），点击上屏首候选
+//   - 换行键独立存在，形状与删除键对称
+//   - 地球键位在左下角（仅当系统有多个键盘时显示）
 //
 
 import UIKit
@@ -33,12 +29,13 @@ public final class T9GridView: UIView {
         case symbol    // 符号页
     }
 
-    public var onKeyTap: ((String) -> Void)?      // 字母/数字
+    public var onKeyTap: ((String) -> Void)?
     public var onDelete: (() -> Void)?
     public var onSpace: (() -> Void)?
     public var onReturn: (() -> Void)?
-    public var onModeSwitch: (() -> Void)?        // 切换 ABC / 123 / #
-    public var onDismiss: (() -> Void)?           // 收起键盘
+    public var onModeSwitch: (() -> Void)?
+    public var onDismiss: (() -> Void)?
+    public var onGlobe: (() -> Void)?
     public var onPunctuation: ((String) -> Void)?
 
     private var keyViews: [String: KeyButton] = [:]
@@ -48,11 +45,24 @@ public final class T9GridView: UIView {
     private let gridContainer = UIView()
     private let bottomContainer = UIView()
 
-    // 九宫格定义：(数字, 字母)
-    private static let grid: [(String, String)] = [
-        ("1", ""), ("2", "abc"), ("3", "def"),
-        ("4", "ghi"), ("5", "jkl"), ("6", "mno"),
-        ("7", "pqrs"), ("8", "tuv"), ("9", "wxyz"),
+    // 九宫格定义：(数字, 字母, 是否为可用拼音键)
+    private static let grid: [(String, String, Bool)] = [
+        ("1", "，。？", false),   // 标点键
+        ("2", "abc", true),
+        ("3", "def", true),
+        ("4", "ghi", true),
+        ("5", "jkl", true),
+        ("6", "mno", true),
+        ("7", "pqrs", true),
+        ("8", "tuv", true),
+        ("9", "wxyz", true),
+    ]
+
+    // 符号页映射
+    private static let symbolMap: [String: String] = [
+        "1": "，", "2": "。", "3": "？",
+        "4": "！", "5": "、", "6": "：",
+        "7": "；", "8": "“", "9": "”",
     ]
 
     public override init(frame: CGRect) {
@@ -75,14 +85,17 @@ public final class T9GridView: UIView {
         addSubview(gridContainer)
         addSubview(bottomContainer)
 
-        NSLayoutConstraint.activate([
-            gridContainer.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 3),
-            gridContainer.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -3),
-            gridContainer.topAnchor.constraint(equalTo: topAnchor),
-            gridContainer.bottomAnchor.constraint(equalTo: bottomContainer.topAnchor, constant: -KeyboardTheme.keySpacing),
+        let pad = KeyboardTheme.keyboardPadding
 
-            bottomContainer.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 3),
-            bottomContainer.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -3),
+        NSLayoutConstraint.activate([
+            gridContainer.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
+            gridContainer.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -pad),
+            gridContainer.topAnchor.constraint(equalTo: topAnchor, constant: KeyboardTheme.keySpacing),
+            gridContainer.bottomAnchor.constraint(equalTo: bottomContainer.topAnchor,
+                                                  constant: -KeyboardTheme.keySpacing),
+
+            bottomContainer.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
+            bottomContainer.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -pad),
             bottomContainer.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
             bottomContainer.heightAnchor.constraint(equalToConstant: KeyboardTheme.bottomRowHeight),
         ])
@@ -93,11 +106,10 @@ public final class T9GridView: UIView {
     }
 
     private func buildGrid() {
-        var rows: [[String]] = []
-        var current: [String] = []
-
-        for (digit, _) in Self.grid {
-            current.append(digit)
+        var rows: [[(String, String, Bool)]] = []
+        var current: [(String, String, Bool)] = []
+        for item in Self.grid {
+            current.append(item)
             if current.count == 3 {
                 rows.append(current)
                 current = []
@@ -126,11 +138,12 @@ public final class T9GridView: UIView {
             }
             previousRow = rowStack
 
-            for digit in row {
+            for (digit, letters, isPinyin) in row {
                 let btn = KeyButton()
                 btn.translatesAutoresizingMaskIntoConstraints = false
-                let letters = Self.grid.first { $0.0 == digit }?.1 ?? ""
-                btn.configure(letter: letters, digit: digit, style: .letter, appearance: appearance)
+                btn.configure(letter: letters, digit: digit,
+                              style: isPinyin ? .letter : .letter,
+                              appearance: appearance)
                 btn.addTarget(self, action: #selector(keyTapped(_:)), for: .touchUpInside)
                 btn.accessibilityIdentifier = "key_\(digit)"
                 rowStack.addArrangedSubview(btn)
@@ -143,10 +156,13 @@ public final class T9GridView: UIView {
         }
     }
 
+    /// 底部行：与原生九键一致的结构
+    /// [123] [地球] [空格] [换行] [删除]
     private func buildBottomRow() {
         let stack = UIStackView()
         stack.axis = .horizontal
         stack.spacing = KeyboardTheme.keySpacing
+        stack.distribution = .fill
         stack.translatesAutoresizingMaskIntoConstraints = false
         bottomContainer.addSubview(stack)
 
@@ -157,44 +173,58 @@ public final class T9GridView: UIView {
             stack.bottomAnchor.constraint(equalTo: bottomContainer.bottomAnchor),
         ])
 
-        // 左：切换符号/数字
+        // 1) 123 切换
         let modeBtn = KeyButton()
         modeBtn.configure(text: "123", style: .function, appearance: appearance)
         modeBtn.addTarget(self, action: #selector(modeTapped), for: .touchUpInside)
         modeBtn.translatesAutoresizingMaskIntoConstraints = false
-        modeBtn.widthAnchor.constraint(equalToConstant: 52).isActive = true
+        modeBtn.widthAnchor.constraint(equalToConstant: 46).isActive = true
         stack.addArrangedSubview(modeBtn)
         keyViews["mode"] = modeBtn
 
-        // 中：0 / 空格
-        let zeroBtn = KeyButton()
-        zeroBtn.configure(letter: "空格", digit: nil, style: .letter, appearance: appearance)
-        zeroBtn.addTarget(self, action: #selector(spaceTapped), for: .touchUpInside)
-        stack.addArrangedSubview(zeroBtn)
-        keyViews["space"] = zeroBtn
+        // 2) 地球（切换输入法）
+        let globeBtn = KeyButton()
+        globeBtn.configure(symbol: UIImage(systemName: "globe"), style: .function, appearance: appearance)
+        globeBtn.addTarget(self, action: #selector(globeTapped), for: .touchUpInside)
+        globeBtn.translatesAutoresizingMaskIntoConstraints = false
+        globeBtn.widthAnchor.constraint(equalToConstant: 46).isActive = true
+        stack.addArrangedSubview(globeBtn)
+        keyViews["globe"] = globeBtn
 
-        // 右：删除
+        // 3) 空格（弹性宽度，显示拼音串）
+        let spaceBtn = KeyButton()
+        spaceBtn.configure(letter: "空格", digit: nil, style: .letter, appearance: appearance)
+        spaceBtn.addTarget(self, action: #selector(spaceTapped), for: .touchUpInside)
+        stack.addArrangedSubview(spaceBtn)
+        keyViews["space"] = spaceBtn
+
+        // 4) 换行
+        let returnBtn = KeyButton()
+        returnBtn.configure(symbol: UIImage(systemName: "return"), style: .function, appearance: appearance)
+        returnBtn.addTarget(self, action: #selector(returnTapped), for: .touchUpInside)
+        returnBtn.translatesAutoresizingMaskIntoConstraints = false
+        returnBtn.widthAnchor.constraint(equalToConstant: 46).isActive = true
+        stack.addArrangedSubview(returnBtn)
+        keyViews["return"] = returnBtn
+
+        // 5) 删除
         let deleteBtn = KeyButton()
-        let delImage = UIImage(systemName: "delete.left")
-        deleteBtn.configure(symbol: delImage, style: .function, appearance: appearance)
+        deleteBtn.configure(symbol: UIImage(systemName: "delete.left"), style: .function, appearance: appearance)
         deleteBtn.addTarget(self, action: #selector(deleteTapped), for: .touchUpInside)
         deleteBtn.translatesAutoresizingMaskIntoConstraints = false
-        deleteBtn.widthAnchor.constraint(equalToConstant: 52).isActive = true
+        deleteBtn.widthAnchor.constraint(equalToConstant: 46).isActive = true
         stack.addArrangedSubview(deleteBtn)
         keyViews["delete"] = deleteBtn
-
-        // 最右：收起键盘
-        let dismissBtn = KeyButton()
-        let downImage = UIImage(systemName: "keyboard.chevron.compact.down")
-        dismissBtn.configure(symbol: downImage, style: .function, appearance: appearance)
-        dismissBtn.addTarget(self, action: #selector(dismissTapped), for: .touchUpInside)
-        dismissBtn.translatesAutoresizingMaskIntoConstraints = false
-        dismissBtn.widthAnchor.constraint(equalToConstant: 44).isActive = true
-        stack.addArrangedSubview(dismissBtn)
-        keyViews["dismiss"] = dismissBtn
     }
 
-    // MARK: - 外观
+    // MARK: - 对外接口
+
+    /// 空格键上显示的拼音串（原生行为：显示当前输入）
+    public func updateSpaceKeyDisplay(_ text: String) {
+        guard currentMode == .pinyin else { return }
+        let show = text.isEmpty ? "空格" : text
+        keyViews["space"]?.configure(letter: show, digit: nil, style: .letter, appearance: appearance)
+    }
 
     public func applyAppearance(_ style: UIUserInterfaceStyle, mode: Mode) {
         appearance = style
@@ -209,32 +239,27 @@ public final class T9GridView: UIView {
     private func updateModeDisplay() {
         switch currentMode {
         case .pinyin:
-            for (digit, letters) in Self.grid {
-                keyViews[digit]?.configure(letter: letters, digit: digit, style: .letter, appearance: appearance)
+            for (digit, letters, _) in Self.grid {
+                keyViews[digit]?.configure(letter: letters, digit: digit,
+                                           style: .letter, appearance: appearance)
             }
             keyViews["space"]?.configure(letter: "空格", digit: nil, style: .letter, appearance: appearance)
             keyViews["mode"]?.configure(text: "123", style: .function, appearance: appearance)
+
         case .number:
-            let numbers: [(String, String)] = [
-                ("1", ""), ("2", ""), ("3", ""),
-                ("4", ""), ("5", ""), ("6", ""),
-                ("7", ""), ("8", ""), ("9", ""),
-            ]
-            for (digit, _) in numbers {
+            for (digit, _, _) in Self.grid {
                 keyViews[digit]?.configure(text: digit, style: .letter, appearance: appearance)
             }
             keyViews["space"]?.configure(text: "空格", style: .letter, appearance: appearance)
             keyViews["mode"]?.configure(text: "拼音", style: .function, appearance: appearance)
+
         case .symbol:
-            let symbols: [(String, String)] = [
-                (",", ""), (".", ""), ("?", ""),
-                ("!", ""), ("'", ""), ("\"", ""),
-                (":", ""), (";", ""), ("@", ""),
-            ]
-            for (idx, (digit, _)) in Self.grid.enumerated() {
-                let sym = symbols[safe: idx]?.0 ?? ""
+            for (digit, _, _) in Self.grid {
+                let sym = Self.symbolMap[digit] ?? ""
                 keyViews[digit]?.configure(text: sym, style: .letter, appearance: appearance)
             }
+            keyViews["space"]?.configure(text: "空格", style: .letter, appearance: appearance)
+            keyViews["mode"]?.configure(text: "拼音", style: .function, appearance: appearance)
         }
     }
 
@@ -243,36 +268,27 @@ public final class T9GridView: UIView {
     @objc private func keyTapped(_ sender: KeyButton) {
         guard let id = sender.accessibilityIdentifier,
               let digit = id.split(separator: "_").last.map(String.init) else { return }
+
         switch currentMode {
         case .pinyin:
-            onKeyTap?(digit)
+            if digit == "1" {
+                // 1 键在拼音态是标点
+                onPunctuation?("，")
+            } else {
+                onKeyTap?(digit)
+            }
         case .number:
             onKeyTap?(digit)
         case .symbol:
-            let map: [String: String] = [
-                "1": ",", "2": ".", "3": "?",
-                "4": "!", "5": "'", "6": "\"",
-                "7": ":", "8": ";", "9": "@",
-            ]
-            if let sym = map[digit] { onPunctuation?(sym) }
+            if let sym = Self.symbolMap[digit] { onPunctuation?(sym) }
         }
     }
 
-    @objc private func modeTapped() {
-        onModeSwitch?()
-    }
-
-    @objc private func spaceTapped() {
-        onSpace?()
-    }
-
-    @objc private func deleteTapped() {
-        onDelete?()
-    }
-
-    @objc private func dismissTapped() {
-        onDismiss?()
-    }
+    @objc private func modeTapped() { onModeSwitch?() }
+    @objc private func spaceTapped() { onSpace?() }
+    @objc private func deleteTapped() { onDelete?() }
+    @objc private func returnTapped() { onReturn?() }
+    @objc private func globeTapped() { onGlobe?() }
 }
 
 extension Array {

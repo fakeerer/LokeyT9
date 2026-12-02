@@ -32,6 +32,8 @@ public final class KeyboardViewController: UIInputViewController {
     private var currentMode: T9GridView.Mode = .pinyin
     private var heightConstraint: NSLayoutConstraint?
     private var lastSpaceTime: TimeInterval = 0
+    /// 上一次上屏的词，用于上下文搭配记录
+    private var lastCommittedWord: String = ""
 
     // MARK: - 生命周期
 
@@ -128,11 +130,14 @@ public final class KeyboardViewController: UIInputViewController {
         gridView.onModeSwitch = { [weak self] in
             self?.cycleMode()
         }
+        gridView.onGlobe = { [weak self] in
+            self?.advanceToNextInputMode()
+        }
         gridView.onDismiss = { [weak self] in
             self?.hideKeyboard()
         }
         gridView.onPunctuation = { [weak self] symbol in
-            self?.textDocumentProxy.insertText(symbol)
+            self?.handlePunctuation(symbol)
         }
 
         refreshCandidates()
@@ -213,6 +218,14 @@ public final class KeyboardViewController: UIInputViewController {
         textDocumentProxy.insertText("\n")
     }
 
+    /// 标点：先把待选拼音上屏，再插标点（与原生一致）
+    private func handlePunctuation(_ symbol: String) {
+        if let text = engine.commitFirstCandidate() {
+            commit(text)
+        }
+        textDocumentProxy.insertText(symbol)
+    }
+
     private func cycleMode() {
         switch currentMode {
         case .pinyin:
@@ -255,6 +268,12 @@ public final class KeyboardViewController: UIInputViewController {
             output = ScriptConverter.toTraditional(output)
         }
 
+        // 记录上下文搭配：上一次上屏词 → 本次词
+        if !lastCommittedWord.isEmpty {
+            userLexicon.recordContext(previous: lastCommittedWord, next: output)
+        }
+        lastCommittedWord = output
+
         textDocumentProxy.insertText(output)
     }
 
@@ -268,6 +287,8 @@ public final class KeyboardViewController: UIInputViewController {
             candidates: texts,
             appearance: traitCollection.userInterfaceStyle
         )
+        // 空格键显示当前拼音串（原生行为）
+        gridView.updateSpaceKeyDisplay(displayPinyin)
     }
 
     /// 把数字串显示成「可能的拼音」，给用户确认感

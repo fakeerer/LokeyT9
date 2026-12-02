@@ -26,19 +26,23 @@ public struct KeyboardTheme {
     /// 按键间距
     public static let keySpacing: CGFloat = 6
 
+    /// 键盘左右边距
+    public static let keyboardPadding: CGFloat = 3
+
     /// 按键圆角
     public static let keyCornerRadius: CGFloat = 5
     public static let functionKeyCornerRadius: CGFloat = 8
 
-    /// 九宫格每行高度
-    public static let gridRowHeight: CGFloat = 56
+    /// 九宫格每行高度（原生九键约 54pt）
+    public static let gridRowHeight: CGFloat = 54
 
-    /// 底部功能行高度
-    public static let bottomRowHeight: CGFloat = 48
+    /// 底部功能行高度（原生九键约 46pt）
+    public static let bottomRowHeight: CGFloat = 46
 
     /// 键盘内容区总高度（不含安全区）
     public static var totalHeight: CGFloat {
-        candidateBarHeight + gridRowHeight * 4 + bottomRowHeight + 12
+        candidateBarHeight + gridRowHeight * 3 + bottomRowHeight
+            + keySpacing * 3 + 10
     }
 
     // MARK: - 颜色
