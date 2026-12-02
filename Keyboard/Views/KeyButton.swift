@@ -185,7 +185,7 @@ public final class KeyButton: UIControl {
                         self.backgroundColor = UIColor(red: 0.0, green: 0.40, blue: 0.87, alpha: 1.0)
                     } else if self.qwertyStyle {
                         // 全键盘用苹果官方高亮色
-                        self.backgroundColor = Theme.highlight(for: appearance)
+                        self.backgroundColor = QWERTYTheme.highlight(for: appearance)
                     } else {
                         self.backgroundColor = KeyboardTheme.keyHighlight(for: appearance)
                     }
@@ -343,10 +343,10 @@ public final class KeyButton: UIControl {
         }
 
         backgroundColor = isFunction
-            ? Theme.functionKeyBackground(for: style)
-            : Theme.keyBackground(for: style)
+            ? QWERTYTheme.functionKeyBackground(for: style)
+            : QWERTYTheme.keyBackground(for: style)
 
-        let color = Theme.title(for: style)
+        let color = QWERTYTheme.title(for: style)
         titleLabel.textColor = color
         iconView.tintColor = color
         digitLabel.textColor = color.withAlphaComponent(0.55)

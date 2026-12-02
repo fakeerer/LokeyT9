@@ -81,7 +81,7 @@ public final class QWERTYKeyboardView: UIView {
 
     private func setup() {
         translatesAutoresizingMaskIntoConstraints = false
-        backgroundColor = Theme.keyboardBackground(for: appearance)
+        backgroundColor = QWERTYTheme.keyboardBackground(for: appearance)
 
         contentStack.axis = .vertical
         contentStack.spacing = Metrics.rowGap
@@ -157,9 +157,9 @@ public final class QWERTYKeyboardView: UIView {
     private func buildLetterPage() {
         let rows = QWERTYLayout.rows
 
-        // 记录搜索键所在行（第 3 行），需要跨到第 4 行
-        var searchButton: KeyButton?
         var rowStacks: [UIStackView] = []
+        // 搜索键占位视图（用于后续对齐）
+        var searchPlaceholder: UIView?
 
         for (rowIndex, keys) in rows.enumerated() {
             let stack = UIStackView()
@@ -168,32 +168,34 @@ public final class QWERTYKeyboardView: UIView {
             stack.distribution = .fill
             stack.translatesAutoresizingMaskIntoConstraints = false
 
+            let totalWeight = keys.reduce(0) { $0 + $1.width }
+            guard totalWeight > 0 else { continue }
+
             for key in keys {
-                // 跨行键在本行先占位，稍后单独约束
+                let ratio = key.width / totalWeight
+
+                // 跨行键：本行放占位视图，真正的键稍后叠加
                 if key.tall {
                     let spacer = UIView()
                     spacer.translatesAutoresizingMaskIntoConstraints = false
+                    spacer.isUserInteractionEnabled = false
                     stack.addArrangedSubview(spacer)
-                    spacer.widthAnchor.constraint(
-                        equalTo: stack.widthAnchor,
-                        multiplier: weightRatio(key.width, in: keys)
-                    ).isActive = true
+                    // 宽度按比例，用低优先级避免与 spacing 冲突
+                    let c = spacer.widthAnchor.constraint(
+                        equalTo: stack.widthAnchor, multiplier: ratio)
+                    c.priority = .defaultLow
+                    c.isActive = true
+                    searchPlaceholder = spacer
                     continue
                 }
 
                 let btn = makeButton(for: key)
                 stack.addArrangedSubview(btn)
-                if key.kind != .placeholder {
-                    btn.widthAnchor.constraint(
-                        equalTo: stack.widthAnchor,
-                        multiplier: weightRatio(key.width, in: keys)
-                    ).isActive = true
-                } else {
-                    btn.widthAnchor.constraint(
-                        equalTo: stack.widthAnchor,
-                        multiplier: weightRatio(key.width, in: keys)
-                    ).isActive = true
-                }
+                let c = btn.widthAnchor.constraint(
+                    equalTo: stack.widthAnchor, multiplier: ratio)
+                c.priority = .defaultLow
+                c.isActive = true
+
                 if key.kind == .space { spaceButton = btn }
                 if key.kind == .search { searchButton = btn }
             }
@@ -201,26 +203,24 @@ public final class QWERTYKeyboardView: UIView {
             contentStack.addArrangedSubview(stack)
             stack.heightAnchor.constraint(equalToConstant: Metrics.keyHeight).isActive = true
             rowStacks.append(stack)
+        }
 
-            // 搜索键：在第 3 行创建，跨到第 4 行
-            if let searchKey = keys.first(where: { $0.tall }), rowIndex == 2 {
-                let btn = makeButton(for: searchKey)
-                btn.translatesAutoresizingMaskIntoConstraints = false
-                addSubview(btn)
-                // 定位到第 3 行右侧，高度 = 两行 + 间隙
-                NSLayoutConstraint.activate([
-                    btn.trailingAnchor.constraint(equalTo: contentStack.trailingAnchor),
-                    btn.leadingAnchor.constraint(
-                        equalTo: contentStack.trailingAnchor,
-                        constant: -(contentStack.bounds.width * weightRatio(searchKey.width, in: keys))
-                    ),
-                    btn.topAnchor.constraint(equalTo: stack.topAnchor),
-                    btn.heightAnchor.constraint(
-                        equalToConstant: Metrics.keyHeight * 2 + Metrics.rowGap
-                    ),
-                ])
-                searchButton = btn
-            }
+        // 搜索键：叠在第 3 行的占位位置上，竖直跨两行
+        if let placeholder = searchPlaceholder,
+           let tapKey = QWERTYLayout.row2.first(where: { $0.tall }),
+           let searchRow = rowStacks[safe: 2] {
+            let btn = makeButton(for: tapKey)
+            btn.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(btn)
+            NSLayoutConstraint.activate([
+                btn.leadingAnchor.constraint(equalTo: placeholder.leadingAnchor),
+                btn.trailingAnchor.constraint(equalTo: placeholder.trailingAnchor),
+                btn.topAnchor.constraint(equalTo: searchRow.topAnchor),
+                btn.heightAnchor.constraint(
+                    equalToConstant: Metrics.keyHeight * 2 + Metrics.rowGap),
+            ])
+            btn.layer.zPosition = 1
+            searchButton = btn
         }
 
         // 底部裸图标条
@@ -232,7 +232,7 @@ public final class QWERTYKeyboardView: UIView {
         for key in QWERTYLayout.bottomBar {
             let btn = UIButton(type: .system)
             btn.translatesAutoresizingMaskIntoConstraints = false
-            btn.tintColor = .white
+            btn.tintColor = QWERTYTheme.title(for: appearance)
             if let icon = key.icon {
                 btn.setImage(UIImage(systemName: icon,
                                      withConfiguration: UIImage.SymbolConfiguration(
@@ -241,7 +241,6 @@ public final class QWERTYKeyboardView: UIView {
             btn.addAction(UIAction { [weak self] _ in
                 self?.handleBottomBar(key)
             }, for: .touchUpInside)
-            // 加大点击区
             btn.widthAnchor.constraint(equalToConstant: 60).isActive = true
             btn.heightAnchor.constraint(equalToConstant: 44).isActive = true
             bar.addArrangedSubview(btn)
@@ -343,12 +342,6 @@ public final class QWERTYKeyboardView: UIView {
     }
 
     // MARK: - 按键工厂
-
-    private func weightRatio(_ w: CGFloat, in keys: [KeyboardKey]) -> CGFloat {
-        let total = keys.reduce(0) { $0 + $1.width }
-        guard total > 0 else { return 0 }
-        return w / total
-    }
 
     private func makeButton(for key: KeyboardKey) -> KeyButton {
         let btn = KeyButton()
@@ -489,7 +482,7 @@ public final class QWERTYKeyboardView: UIView {
 
     public func applyAppearance(_ style: UIUserInterfaceStyle) {
         appearance = style
-        backgroundColor = Theme.keyboardBackground(for: style)
+        backgroundColor = QWERTYTheme.keyboardBackground(for: style)
 
         // 遍历所有层级的 KeyButton
         applyAppearance(to: self, style: style)
@@ -516,7 +509,7 @@ public final class QWERTYKeyboardView: UIView {
 //
 // 参考图是深色模式，浅色列是按同一套语义推出的官方对应色。
 
-enum Theme {
+enum QWERTYTheme {
     /// 键盘底盘
     static func keyboardBackground(for style: UIUserInterfaceStyle) -> UIColor {
         switch style {
