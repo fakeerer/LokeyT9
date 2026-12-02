@@ -20,15 +20,23 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Build lexicon if missing
+      - name: Verify lexicon
         run: |
-          if [ ! -f Keyboard/Resources/lexicon.sqlite ]; then
-            echo "lexicon.sqlite missing, generating..."
-            python3 tools/build_lexicon.py --output Keyboard/Resources/lexicon.sqlite
-          else
-            echo "lexicon.sqlite exists"
-            ls -lh Keyboard/Resources/lexicon.sqlite
+          set -e
+          LEX=Keyboard/Resources/lexicon.sqlite
+          if [ ! -f "$LEX" ]; then
+            echo "::error::$LEX missing — 词库必须提交进仓库"
+            exit 1
           fi
+          ls -lh "$LEX"
+          python3 - "$LEX" <<'PY'
+          import sqlite3, sys
+          con = sqlite3.connect(sys.argv[1])
+          n = con.execute("SELECT COUNT(*) FROM entries").fetchone()[0]
+          print(f"lexicon entries: {n}")
+          if n < 10000:
+              sys.exit("ERROR: 词库条目过少，数据不对")
+          PY
 
       - name: Generate shared scheme
         run: |
@@ -71,6 +79,21 @@ jobs:
         run: |
           xcodebuild -project LokeyT9.xcodeproj -list
 
+      - name: Check target file membership
+        run: |
+          echo "=== Swift files on disk ==="
+          find App Keyboard Shared -name '*.swift' 2>/dev/null | sort
+          echo
+          echo "=== count on disk ==="
+          find App Keyboard Shared -name '*.swift' 2>/dev/null | wc -l
+          echo
+          echo "=== files listed in pbxproj Sources ==="
+          grep -c 'in Sources \*/ = {isa = PBXBuildFile' LokeyT9.xcodeproj/project.pbxproj
+          echo
+          echo "=== build settings sanity ==="
+          xcodebuild -project LokeyT9.xcodeproj -scheme LokeyT9 -showBuildSettings 2>/dev/null \
+            | grep -E 'PRODUCT_NAME|PRODUCT_BUNDLE_IDENTIFIER|INFOPLIST_FILE|SWIFT_VERSION|IPHONEOS_DEPLOYMENT_TARGET' | sort -u
+
       - name: Build Archive
         run: |
           set -o pipefail
@@ -88,6 +111,18 @@ jobs:
             DEVELOPMENT_TEAM="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
             2>&1 | tee build.log | tail -n 120
+
+      - name: Compile report
+        if: always()
+        run: |
+          echo "=== CompileSwift invocations ==="
+          grep -c 'CompileSwift' build.log || echo 0
+          echo
+          echo "=== each compiled file ==="
+          grep -oE 'CompileSwift[^ ]* [^ ]*\.swift' build.log | sed 's/.* //' | sort -u || true
+          echo
+          echo "=== errors / warnings ==="
+          grep -E 'error:|warning:' build.log | head -n 60 || echo "none"
 
       - name: Locate .app
         id: locate

@@ -1,7 +1,7 @@
 workflows:
   ios-unsigned:
     name: Build 狐狸 Unsigned IPA
-    instance_type: mac_pro
+    instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
       groups:
@@ -11,7 +11,7 @@ workflows:
         XCODE_SCHEME: "LokeyT9"
         BUNDLE_ID: "com.lokeyt9.app"
         BUNDLE_ID_KEYBOARD: "com.lokeyt9.app.keyboard"
-      xcode: 15.4
+      xcode: latest
       cocoapods: default
 
     triggering:
@@ -130,6 +130,16 @@ workflows:
             DEVELOPMENT_TEAM="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
             2>&1 | tee build.log
+
+      - name: Compile report
+        script: |
+          echo "=== CompileSwift invocations ==="
+          grep -c 'CompileSwift' build.log || true
+          echo "=== each compiled file ==="
+          grep -oE 'CompileSwift[^ ]* [^ ]*\.swift' build.log | sed 's/.* //' | sort -u || true
+          echo "=== errors / warnings ==="
+          grep -E 'error:|warning:' build.log | head -n 60 || true
+          echo "=== report done ==="
 
       - name: Package IPA
         script: |
