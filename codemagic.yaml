@@ -1,0 +1,125 @@
+workflows:
+  ios-unsigned:
+    name: Build 狐狸 Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      groups:
+        - none
+      vars:
+        XCODE_PROJECT: "LokeyT9.xcodeproj"
+        XCODE_SCHEME: "LokeyT9"
+        BUNDLE_ID: "com.lokeyt9.app"
+        BUNDLE_ID_KEYBOARD: "com.lokeyt9.app.keyboard"
+      xcode: latest
+      cocoapods: default
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'main'
+          include: true
+          source: true
+      cancel_previous_builds: true
+
+    scripts:
+      - name: Show Xcode version
+        script: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build lexicon
+        script: |
+          if [ ! -f Keyboard/Resources/lexicon.sqlite ]; then
+            echo "Generating builtin lexicon..."
+            python3 tools/build_lexicon.py --output Keyboard/Resources/lexicon.sqlite
+          fi
+          ls -lh Keyboard/Resources/lexicon.sqlite
+
+      - name: Generate shared scheme
+        script: |
+          mkdir -p "${XCODE_PROJECT}/xcshareddata/xcschemes"
+          cat > "${XCODE_PROJECT}/xcshareddata/xcschemes/${XCODE_SCHEME}.xcscheme" <<'SCHEME_EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <Scheme LastUpgradeVersion="1500" version="1.7">
+             <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
+                <BuildActionEntries>
+                   <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
+                      <BuildableReference
+                         BuildableIdentifier="primary"
+                         BlueprintIdentifier="F1000002"
+                         BuildableName="LokeyT9.app"
+                         BlueprintName="LokeyT9"
+                         ReferencedContainer="container:LokeyT9.xcodeproj">
+                      </BuildableReference>
+                   </BuildActionEntry>
+                </BuildActionEntries>
+             </BuildAction>
+             <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" debugServiceExtension="internal" allowLocationSimulation="YES">
+                <BuildableProductRunnable runnableDebuggingMode="0">
+                   <BuildableReference
+                      BuildableIdentifier="primary"
+                      BlueprintIdentifier="F1000002"
+                      BuildableName="LokeyT9.app"
+                      BlueprintName="LokeyT9"
+                      ReferencedContainer="container:LokeyT9.xcodeproj">
+                   </BuildableReference>
+                </BuildableProductRunnable>
+             </LaunchAction>
+             <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES">
+             </ArchiveAction>
+          </Scheme>
+          SCHEME_EOF
+          echo "scheme written"
+          ls -la "${XCODE_PROJECT}/xcshareddata/xcschemes/"
+
+      - name: List schemes
+        script: |
+          xcodebuild -project "${XCODE_PROJECT}" -list
+
+      - name: Build archive
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project "${XCODE_PROJECT}" \
+            -scheme "${XCODE_SCHEME}" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/build/LokeyT9.xcarchive" \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            2>&1 | tee build.log
+
+      - name: Package IPA
+        script: |
+          APP=$(find build/LokeyT9.xcarchive/Products -name "*.app" -maxdepth 3 | head -n 1)
+          echo "app: $APP"
+          rm -rf Payload Fox.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          find Payload -name "_CodeSignature" -type d -exec rm -rf {} + 2>/dev/null || true
+          find Payload -name "embedded.mobileprovision" -delete 2>/dev/null || true
+          zip -qr Fox.ipa Payload
+          ls -lh Fox.ipa
+          echo "=== contents ==="
+          unzip -l Fox.ipa | head -n 40
+          echo "=== extension check ==="
+          unzip -l Fox.ipa | grep -i appex | head -n 10 || echo "no appex found"
+
+    artifacts:
+      - build.log
+      - Fox.ipa
+
+    publishing:
+      email:
+        recipients:
+          - your@email.com
+        notify:
+          success: true
+          failure: true
