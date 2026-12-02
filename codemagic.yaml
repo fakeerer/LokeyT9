@@ -24,6 +24,28 @@ workflows:
       cancel_previous_builds: true
 
     scripts:
+      - name: Show checked out revision
+        script: |
+          echo "=========================================="
+          echo "BUILD DIAGNOSTICS - 用于确认构建的是哪个版本"
+          echo "=========================================="
+          git rev-parse HEAD
+          git log --oneline -3
+          git status --short
+          echo "--- ScriptConverter.swift L42 ---"
+          sed -n '42p' Keyboard/Features/ScriptConverter.swift
+          echo "--- 是否仍含 对于 (旧代码标记) ---"
+          if grep -q '对于' Keyboard/Features/ScriptConverter.swift; then
+            echo "!!! OLD CODE: 对于 仍然存在，构建的是旧提交 !!!"
+          else
+            echo "OK: 已是最新代码"
+          fi
+          echo "--- observeAppearance 是否有 available 判断 ---"
+          grep -n 'if #available(iOS 17' Keyboard/KeyboardViewController.swift || echo "!!! OLD CODE: 缺少 #available !!!"
+          echo "--- 是否存在 dismissKeyboard 命名冲突 ---"
+          grep -n 'private func dismissKeyboard' Keyboard/KeyboardViewController.swift && echo "!!! OLD CODE: dismissKeyboard 仍在 !!!" || echo "OK: 已改名"
+          echo "=========================================="
+
       - name: Show Xcode version
         script: |
           xcodebuild -version
@@ -81,6 +103,9 @@ workflows:
       - name: Build archive
         script: |
           set -o pipefail
+          # 彻底清掉任何可能残留的构建缓存，避免命中旧 DerivedData
+          rm -rf build
+          rm -rf ~/Library/Developer/Xcode/DerivedData
           xcodebuild \
             -project "${XCODE_PROJECT}" \
             -scheme "${XCODE_SCHEME}" \
