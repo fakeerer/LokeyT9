@@ -49,9 +49,5 @@
 		<key>NSExtensionPrincipalClass</key>
 		<string>$(PRODUCT_MODULE_NAME).KeyboardViewController</string>
 	</dict>
-
-	<!-- 主类名（Swift 需要模块前缀） -->
-	<key>NSExtensionPrincipalClass</key>
-	<string>$(PRODUCT_MODULE_NAME).KeyboardViewController</string>
 </dict>
 </plist>

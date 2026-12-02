@@ -57,20 +57,5 @@
 	<array>
 		<string>arm64</string>
 	</array>
-
-	<!-- 支持打开 .lokeypack 之类的自定义格式（预留） -->
-	<key>CFBundleDocumentTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleTypeName</key>
-			<string>LokeyT9 词库包</string>
-			<key>LSHandlerRank</key>
-			<string>Owner</string>
-			<key>LSItemContentTypes</key>
-			<array>
-				<string>public.data</string>
-			</array>
-		</dict>
-	</array>
 </dict>
 </plist>
