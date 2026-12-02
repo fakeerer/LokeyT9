@@ -1,8 +1,8 @@
 workflows:
   ios-unsigned:
     name: Build 狐狸 Unsigned IPA
-    instance_type: mac_mini_m2
-    max_build_duration: 30
+    instance_type: mac_pro
+    max_build_duration: 45
     environment:
       groups:
         - none
@@ -11,7 +11,7 @@ workflows:
         XCODE_SCHEME: "LokeyT9"
         BUNDLE_ID: "com.lokeyt9.app"
         BUNDLE_ID_KEYBOARD: "com.lokeyt9.app.keyboard"
-      xcode: latest
+      xcode: 15.4
       cocoapods: default
 
     triggering:
@@ -51,13 +51,23 @@ workflows:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Build lexicon
+      - name: Verify lexicon
         script: |
-          if [ ! -f Keyboard/Resources/lexicon.sqlite ]; then
-            echo "Generating builtin lexicon..."
-            python3 tools/build_lexicon.py --output Keyboard/Resources/lexicon.sqlite
+          set -e
+          LEX=Keyboard/Resources/lexicon.sqlite
+          if [ ! -f "$LEX" ]; then
+            echo "ERROR: $LEX missing — 词库必须提交进仓库"
+            exit 1
           fi
-          ls -lh Keyboard/Resources/lexicon.sqlite
+          ls -lh "$LEX"
+          python3 - "$LEX" <<'PY'
+          import sqlite3, sys
+          con = sqlite3.connect(sys.argv[1])
+          n = con.execute("SELECT COUNT(*) FROM entries").fetchone()[0]
+          print(f"lexicon entries: {n}")
+          if n < 10000:
+              sys.exit("ERROR: 词库条目过少，数据不对")
+          PY
 
       - name: Generate shared scheme
         script: |
