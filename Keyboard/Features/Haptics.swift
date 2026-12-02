@@ -80,4 +80,13 @@ public final class Haptics {
     public func restart() {
         try? engine?.start()
     }
+
+    /// 功能 8：调参时即时试听。
+    /// 设置页拖动强度滑杆，每格都调一次它，用户当场就能感受到差别。
+    public func preview(strength value: Float) {
+        let old = strength
+        strength = max(0, min(1, value))
+        play(intensity: strength * 0.8, sharpness: 0.5)
+        strength = old
+    }
 }

@@ -199,6 +199,91 @@ public final class KeyButton: UIControl {
 
     public override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
+        touchStartPoint = touches.first?.location(in: self)
+        slideTriggered = false
         if hapticsEnabled { haptics.tap() }
+    }
+
+    // MARK: - 功能 6：上滑出数字
+    //
+    // 九键的每个字母键，向上滑动即可输入该键对应的数字（与原生一致）。
+    // 实现方式：记录按下点，手指移动超过阈值且方向向上 → 触发 onSlideUp，
+    // 然后取消本次点击，避免同时输入字母。
+
+    /// 上滑触发回调（参数为该键对应的数字/备用字符）
+    public var onSlideUp: (() -> Void)?
+
+    /// 上滑判定阈值（pt）
+    private let slideThreshold: CGFloat = 22
+
+    /// 按下时的起点
+    private var touchStartPoint: CGPoint?
+    /// 本次触摸是否已经被判定为上滑
+    private var slideTriggered = false
+    /// 是否启用上滑
+    private var slideEnabled = false
+
+    func setSlideNumbersEnabled(_ enabled: Bool) {
+        slideEnabled = enabled
+    }
+
+    public override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesMoved(touches, with: event)
+        guard slideEnabled, let touch = touches.first else { return }
+        guard let start = touchStartPoint else {
+            touchStartPoint = touch.location(in: self)
+            return
+        }
+        // 只认第一次触发
+        guard !slideTriggered else { return }
+
+        let now = touch.location(in: self)
+        let dy = start.y - now.y      // 向上为正
+        let dx = abs(start.x - now.x)
+
+        // 竖直位移足够大，且明显比横向大 → 判定为上滑
+        if dy > slideThreshold && dy > dx * 1.2 {
+            slideTriggered = true
+            // 视觉反馈：轻微上移
+            UIView.animate(withDuration: 0.08) {
+                self.transform = CGAffineTransform(translationX: 0, y: -4)
+            }
+            if hapticsEnabled { haptics.tap() }
+            onSlideUp?()
+        }
+    }
+
+    public override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesEnded(touches, with: event)
+        touchStartPoint = nil
+        if slideTriggered {
+            // 这次触摸已经被上滑消费：撤销视觉位移。
+            // 注意：slideTriggered 保持 true，让随后的 endTracking 知道要拦掉 touchUpInside，
+            // 由 endTracking 负责复位，否则会出现「既上滑出数字又输入字母」。
+            UIView.animate(withDuration: 0.08) {
+                self.transform = .identity
+            }
+            isHighlighted = false
+        }
+    }
+
+    public override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesCancelled(touches, with: event)
+        touchStartPoint = nil
+        slideTriggered = false
+        transform = .identity
+        isHighlighted = false
+    }
+
+    /// 上滑已被消费时，不再派发 .touchUpInside
+    public override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+        if slideTriggered {
+            // 复位状态，且不调用 super，避免触发 touchUpInside
+            slideTriggered = false
+            touchStartPoint = nil
+            isHighlighted = false
+            return
+        }
+        super.endTracking(touch, with: event)
     }
 }

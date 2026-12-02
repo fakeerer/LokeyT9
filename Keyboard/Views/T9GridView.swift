@@ -38,9 +38,25 @@ public final class T9GridView: UIView {
     public var onGlobe: (() -> Void)?
     public var onPunctuation: ((String) -> Void)?
 
+    // 新增回调
+    /// 功能 6：上滑出数字
+    public var onSlideDigit: ((String) -> Void)?
+    /// 功能 5：空格左右滑动移光标（参数为累计偏移量，正=右）
+    public var onCursorMove: ((Int) -> Void)?
+    /// 功能 6：长按出更多（数字键长按出符号）
+    public var onLongPress: ((String) -> Void)?
+
+    // 上滑 / 长按 / 光标滑动开关（由 KeyboardViewController 注入）
+    private var slideNumbersEnabled = true
+    private var spaceCursorEnabled = true
+
     private var keyViews: [String: KeyButton] = [:]
     private var currentMode: Mode = .pinyin
     private var appearance: UIUserInterfaceStyle = .light
+
+    /// 功能 5：空格滑动手势（记录累计位移）
+    private var spacePanGesture: UIPanGestureRecognizer?
+    private var lastPanTranslationX: CGFloat = 0
 
     private let gridContainer = UIView()
     private let bottomContainer = UIView()
@@ -146,6 +162,11 @@ public final class T9GridView: UIView {
                               appearance: appearance)
                 btn.addTarget(self, action: #selector(keyTapped(_:)), for: .touchUpInside)
                 btn.accessibilityIdentifier = "key_\(digit)"
+                // 功能 6：上滑出数字
+                btn.setSlideNumbersEnabled(slideNumbersEnabled && isPinyin)
+                btn.onSlideUp = { [weak self] in
+                    self?.onSlideDigit?(digit)
+                }
                 rowStack.addArrangedSubview(btn)
                 keyViews[digit] = btn
             }
@@ -192,11 +213,19 @@ public final class T9GridView: UIView {
         keyViews["globe"] = globeBtn
 
         // 3) 空格（弹性宽度，显示拼音串）
+        //    功能 5：左右滑动移动光标；轻点仍是空格
         let spaceBtn = KeyButton()
         spaceBtn.configure(letter: "空格", digit: nil, style: .letter, appearance: appearance)
         spaceBtn.addTarget(self, action: #selector(spaceTapped), for: .touchUpInside)
         stack.addArrangedSubview(spaceBtn)
         keyViews["space"] = spaceBtn
+
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(spacePanned(_:)))
+        pan.maximumNumberOfTouches = 1
+        // 关键：不能让手势吃掉轻点，否则空格键失效
+        pan.cancelsTouchesInView = false
+        spaceBtn.addGestureRecognizer(pan)
+        spacePanGesture = pan
 
         // 4) 换行
         let returnBtn = KeyButton()
@@ -234,6 +263,10 @@ public final class T9GridView: UIView {
             btn.setAppearance(style)
         }
         updateModeDisplay()
+        // 上滑只在对拼音态有意义
+        for (digit, _, isPinyin) in Self.grid {
+            keyViews[digit]?.setSlideNumbersEnabled(slideNumbersEnabled && isPinyin && mode == .pinyin)
+        }
     }
 
     private func updateModeDisplay() {
@@ -289,6 +322,52 @@ public final class T9GridView: UIView {
     @objc private func deleteTapped() { onDelete?() }
     @objc private func returnTapped() { onReturn?() }
     @objc private func globeTapped() { onGlobe?() }
+
+    // MARK: - 功能 5：空格滑动移光标
+
+    /// 每个位移单位（约 8pt）对应移动一个字符
+    private static let pointsPerCharacter: CGFloat = 8
+
+    @objc private func spacePanned(_ gesture: UIPanGestureRecognizer) {
+        guard spaceCursorEnabled else { return }
+        guard let space = keyViews["space"] else { return }
+
+        switch gesture.state {
+        case .began:
+            lastPanTranslationX = 0
+            UIView.animate(withDuration: 0.12) {
+                space.transform = CGAffineTransform(scaleX: 1.06, y: 1.06)
+            }
+
+        case .changed:
+            let tx = gesture.translation(in: self).x
+            let delta = tx - lastPanTranslationX
+            let steps = Int(delta / Self.pointsPerCharacter)
+            if steps != 0 {
+                lastPanTranslationX += CGFloat(steps) * Self.pointsPerCharacter
+                onCursorMove?(steps)
+            }
+
+        case .ended, .cancelled, .failed:
+            UIView.animate(withDuration: 0.12) {
+                space.transform = .identity
+            }
+            lastPanTranslationX = 0
+
+        default:
+            break
+        }
+    }
+
+    /// 注入开关状态
+    public func setGestureOptions(slideNumbers: Bool, spaceCursor: Bool) {
+        slideNumbersEnabled = slideNumbers
+        spaceCursorEnabled = spaceCursor
+        for (digit, _, isPinyin) in Self.grid {
+            keyViews[digit]?.setSlideNumbersEnabled(slideNumbers && isPinyin)
+        }
+        spacePanGesture?.isEnabled = spaceCursor
+    }
 }
 
 extension Array {

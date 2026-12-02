@@ -60,6 +60,9 @@ public final class UserStore {
     /// 快捷短语
     private var shortcuts: [String: [UserShortcut]] = [:]
 
+    /// 功能 11：词组记忆缓存。「原始按键串 → [(原词, 改后词, 次数)]」
+    private var heals: [String: [(original: String, healed: String, count: Int)]] = [:]
+
     public init(containerURL: URL?) {
         let base = containerURL ?? FileManager.default.temporaryDirectory
         self.dbURL = base.appendingPathComponent("user_store.sqlite")
@@ -130,6 +133,22 @@ public final class UserStore {
             PRIMARY KEY (code, phrase)
         );
         """)
+
+        // 功能 11：词组整体记忆
+        // 记录「用户最初选了什么」→「后来改成了什么」
+        // 下次输入 original 对应的拼音时，直接给出 healed
+        exec("""
+        CREATE TABLE IF NOT EXISTS user_heals (
+            original_keys TEXT NOT NULL,
+            original      TEXT NOT NULL,
+            healed        TEXT NOT NULL,
+            healed_keys   TEXT NOT NULL DEFAULT '',
+            count         INTEGER NOT NULL DEFAULT 1,
+            updated_at    REAL NOT NULL DEFAULT 0,
+            PRIMARY KEY (original_keys, original)
+        );
+        """)
+        exec("CREATE INDEX IF NOT EXISTS idx_heals_keys ON user_heals(original_keys);")
     }
 
     // MARK: - 缓存
@@ -180,6 +199,22 @@ public final class UserStore {
                 let s = UserShortcut(code: text(stmt, 0), phrase: text(stmt, 1),
                                      rank: Int(sqlite3_column_int(stmt, 2)))
                 shortcuts[s.code, default: []].append(s)
+            }
+        }
+        sqlite3_finalize(stmt)
+
+        heals.removeAll()
+        if sqlite3_prepare_v2(db,
+            "SELECT original_keys, original, healed, count FROM user_heals ORDER BY count DESC",
+            -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let k = text(stmt, 0)
+                let entry: (original: String, healed: String, count: Int) = (
+                    original: text(stmt, 1),
+                    healed: text(stmt, 2),
+                    count: Int(sqlite3_column_int(stmt, 3))
+                )
+                heals[k, default: []].append(entry)
             }
         }
         sqlite3_finalize(stmt)
@@ -315,7 +350,81 @@ public final class UserStore {
         bigrams[previous] = Array(list.prefix(32))
     }
 
-    /// 添加自造词
+    // MARK: - 功能 11：词组整体记忆
+
+    /// 记录一次「词组被改写了」
+    ///
+    /// 场景：用户输入「今天天气」，上屏的是「今天天气」；
+    /// 然后删掉「气」变成「今天天」，再输入「气」的拼音，
+    /// 这次选了「晴」—— 于是就记住了「今天天气」→「今天天晴」。
+    ///
+    /// 下次再输入「今天天气」的拼音时，「今天天晴」会排在第一位。
+    ///
+    /// - Parameters:
+    ///   - original: 最初上屏的完整词组
+    ///   - originalKeys: 最初上屏时的按键串
+    ///   - healed: 用户最终改成的词组
+    ///   - healedKeys: 改后词组的按键串
+    public func recordHeal(original: String, originalKeys: String,
+                           healed: String, healedKeys: String) {
+        guard !original.isEmpty, !healed.isEmpty, original != healed else { return }
+        guard !originalKeys.isEmpty else { return }
+
+        var stmt: OpaquePointer?
+        let sql = """
+            INSERT INTO user_heals
+                (original_keys, original, healed, healed_keys, count, updated_at)
+            VALUES (?1, ?2, ?3, ?4, 1, ?5)
+            ON CONFLICT(original_keys, original) DO UPDATE SET
+                healed = excluded.healed,
+                healed_keys = excluded.healed_keys,
+                count = count + 1,
+                updated_at = excluded.updated_at
+            """
+        guard let db = db, sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
+        bind(stmt, 1, originalKeys)
+        bind(stmt, 2, original)
+        bind(stmt, 3, healed)
+        bind(stmt, 4, healedKeys)
+        sqlite3_bind_double(stmt, 5, Date().timeIntervalSince1970)
+        sqlite3_step(stmt)
+        sqlite3_finalize(stmt)
+
+        // 更新缓存
+        var list = heals[originalKeys] ?? []
+        if let idx = list.firstIndex(where: { $0.original == original }) {
+            list[idx].healed = healed
+            list[idx].count += 1
+        } else {
+            let entry: (original: String, healed: String, count: Int) = (
+                original: original, healed: healed, count: 1
+            )
+            list.append(entry)
+        }
+        list.sort { $0.count > $1.count }
+        heals[originalKeys] = Array(list.prefix(32))
+    }
+
+    /// 查询某个按键串下记忆的词组改写
+    /// - Returns: [(改后的词, 次数)]，按次数降序
+    public func healedWords(forKeys keys: String) -> [(String, Int)] {
+        guard !keys.isEmpty, let list = heals[keys] else { return [] }
+        return list.map { ($0.healed, $0.count) }
+    }
+
+    /// 判断某个词是否是「被改写后的结果」
+    public func isHealed(_ surface: String) -> Bool {
+        return heals.values.contains { list in
+            list.contains { $0.healed == surface }
+        }
+    }
+
+    /// 词组记忆条目数
+    public var healCount: Int {
+        return heals.values.reduce(0) { $0 + $1.count }
+    }
+
+    // MARK: - 添加自造词
     public func addCustom(surface: String, pinyin: String, keys: String) -> Bool {
         guard !surface.isEmpty else { return false }
         var stmt: OpaquePointer?
@@ -364,11 +473,12 @@ public final class UserStore {
     }
 
     public func clearAll() {
-        exec("DELETE FROM user_phrases; DELETE FROM user_bigrams; DELETE FROM user_unigrams; DELETE FROM user_shortcuts;")
+        exec("DELETE FROM user_phrases; DELETE FROM user_bigrams; DELETE FROM user_unigrams; DELETE FROM user_shortcuts; DELETE FROM user_heals;")
         phraseCache.removeAll()
         byKeys.removeAll()
         bigrams.removeAll()
         shortcuts.removeAll()
+        heals.removeAll()
     }
 
     // MARK: - 统计与维护
