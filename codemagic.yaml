@@ -116,10 +116,12 @@ workflows:
       - build.log
       - Fox.ipa
 
-    publishing:
-      email:
-        recipients:
-          - your@email.com
-        notify:
-          success: true
-          failure: true
+    # 产物从 Codemagic 构建页的 Artifacts 直接下载，不依赖邮箱。
+    # 想收邮件通知，把下面三行的注释去掉，并把邮箱改成你自己的。
+    # publishing:
+    #   email:
+    #     recipients:
+    #       - your@email.com
+    #     notify:
+    #       success: true
+    #       failure: true
