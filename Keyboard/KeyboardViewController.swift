@@ -25,7 +25,17 @@ public final class KeyboardViewController: UIInputViewController {
 
     private let candidateBar = CandidateBar()
     private let gridView = T9GridView()
+    private let qwertyView = QWERTYKeyboardView()
+    private let emojiView = EmojiKeyboardView()
     private let rootView = UIStackView()
+
+    /// 当前主键盘形态：九键 / 全键盘 / 表情
+    private enum MainKeyboard {
+        case t9
+        case qwerty
+        case emoji
+    }
+    private var mainKeyboard: MainKeyboard = .t9
 
     // MARK: - 状态
 
@@ -62,8 +72,7 @@ public final class KeyboardViewController: UIInputViewController {
 
     public override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        applyAppearance()
-        gridView.applyAppearance(traitCollection.userInterfaceStyle, mode: currentMode)
+        applyAppearanceAll()
         // 用户在 App 里改了设置，回到键盘时立刻生效
         applyGestureSettings()
         KeySound.shared.configure(enabled: settings.enableKeySound,
@@ -130,8 +139,26 @@ public final class KeyboardViewController: UIInputViewController {
 
         rootView.addArrangedSubview(candidateBar)
         rootView.addArrangedSubview(gridView)
+        rootView.addArrangedSubview(qwertyView)
+        rootView.addArrangedSubview(emojiView)
 
-        // 事件绑定
+        // 默认显示九键，其余隐藏
+        qwertyView.isHidden = true
+        emojiView.isHidden = true
+
+        bindGridEvents()
+        bindQWERTYEvents()
+        bindEmojiEvents()
+
+        // 手势开关（设置可能随时变，这里读一次；viewWillAppear 里会再同步）
+        applyGestureSettings()
+
+        refreshCandidates()
+    }
+
+    // MARK: - 九键事件
+
+    private func bindGridEvents() {
         candidateBar.onSelect = { [weak self] index in
             self?.commitCandidate(at: index)
         }
@@ -172,11 +199,134 @@ public final class KeyboardViewController: UIInputViewController {
         gridView.onCursorMove = { [weak self] steps in
             self?.moveCursor(by: steps)
         }
+    }
 
-        // 手势开关（设置可能随时变，这里读一次；viewWillAppear 里会再同步）
-        applyGestureSettings()
+    // MARK: - 全键盘事件
 
-        refreshCandidates()
+    private func bindQWERTYEvents() {
+        qwertyView.onKey = { [weak self] key in
+            self?.handleQWERTYKey(key)
+        }
+        qwertyView.onLetterGroup = { [weak self] group in
+            self?.handleLetterGroup(group)
+        }
+        qwertyView.onDelete = { [weak self] in
+            self?.handleDelete()
+        }
+        qwertyView.onDeleteLongPress = { [weak self] in
+            self?.handleLongDelete()
+        }
+        qwertyView.onSpace = { [weak self] in
+            self?.handleSpace()
+        }
+        qwertyView.onReturn = { [weak self] in
+            self?.handleReturn()
+        }
+        qwertyView.onModeSwitch = { [weak self] in
+            self?.toggleQWERTYPage()
+        }
+        qwertyView.onSymbolSwitch = { [weak self] in
+            self?.qwertyView.setPage(.symbols)
+        }
+        qwertyView.onEmoji = { [weak self] in
+            self?.showEmojiKeyboard()
+        }
+        qwertyView.onPinyinSelect = { [weak self] in
+            self?.commitRawInput()
+        }
+        qwertyView.onGlobe = { [weak self] in
+            self?.advanceToNextInputMode()
+        }
+        qwertyView.onSearch = { [weak self] in
+            self?.handleReturn()
+        }
+        qwertyView.onMic = { [weak self] in
+            // 麦克风：交给系统听写（键盘扩展内直接唤起输入视图）
+            self?.textDocumentProxy.insertText("")
+        }
+        qwertyView.onCursorMove = { [weak self] steps in
+            self?.moveCursor(by: steps)
+        }
+    }
+
+    // MARK: - 表情面板事件
+
+    private func bindEmojiEvents() {
+        emojiView.onEmojiSelected = { [weak self] emoji in
+            guard let self = self else { return }
+            // 有拼音先上屏
+            if let text = self.engine.commitFirstCandidate() {
+                self.commit(text)
+            }
+            self.textDocumentProxy.insertText(emoji)
+            self.resetHealSession()
+        }
+        emojiView.onDelete = { [weak self] in
+            self?.handleDelete()
+        }
+        emojiView.onBackToKeyboard = { [weak self] in
+            self?.showKeyboard(.t9)
+        }
+    }
+
+    // MARK: - 键盘形态切换
+
+    private func showKeyboard(_ target: MainKeyboard) {
+        mainKeyboard = target
+
+        gridView.isHidden = target != .t9
+        qwertyView.isHidden = target != .qwerty
+        emojiView.isHidden = target != .emoji
+
+        // 候选栏在表情面板下隐藏
+        candidateBar.isHidden = target == .emoji
+
+        mainKeyboardHeightChanged()
+    }
+
+    private func showEmojiKeyboard() {
+        showKeyboard(.emoji)
+    }
+
+    private func toggleQWERTYPage() {
+        switch qwertyView.page {
+        case .letters, .typing:
+            qwertyView.setPage(.numbers)
+        case .numbers, .symbols:
+            qwertyView.setPage(.letters)
+        }
+    }
+
+    private func handleQWERTYKey(_ key: KeyboardKey) {
+        guard key.kind == .character else { return }
+        KeySound.shared.tap()
+        // 有拼音待选时先上屏
+        if engine.hasCandidates, let text = engine.commitFirstCandidate() {
+            commit(text)
+        }
+        textDocumentProxy.insertText(key.output)
+    }
+
+    /// 点击字母组（ABC/DEF...）→ 切到九键并输入对应数字
+    private func handleLetterGroup(_ group: String) {
+        KeySound.shared.tap()
+        // ABC→2, DEF→3, GHI→4, JKL→5, MNO→6, PQRS→7, TUV→8, WXYZ→9
+        let map: [String: String] = [
+            "ABC": "2", "DEF": "3", "GHI": "4", "JKL": "5",
+            "MNO": "6", "PQRS": "7", "TUV": "8", "WXYZ": "9",
+        ]
+        if let digit = map[group] {
+            engine.input(digit: Character(digit))
+        }
+    }
+
+    /// 长按删除：连续删
+    private func handleLongDelete() {
+        var removed = 0
+        while !engine.deleteBackward() && removed < 20 {
+            textDocumentProxy.deleteBackward()
+            removed += 1
+        }
     }
 
     /// 功能 5 / 6 的开关同步
@@ -188,8 +338,7 @@ public final class KeyboardViewController: UIInputViewController {
     private func observeAppearance() {
         if #available(iOS 17.0, *) {
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (vc: KeyboardViewController, _) in
-                vc.applyAppearance()
-                vc.gridView.applyAppearance(vc.traitCollection.userInterfaceStyle, mode: vc.currentMode)
+                vc.applyAppearanceAll()
             }
         }
         // iOS 16 及以下：traitCollectionDidChange 里处理
@@ -199,26 +348,52 @@ public final class KeyboardViewController: UIInputViewController {
         super.traitCollectionDidChange(previousTraitCollection)
         guard #unavailable(iOS 17.0) else { return }
         if previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle {
-            applyAppearance()
-            gridView.applyAppearance(traitCollection.userInterfaceStyle, mode: currentMode)
+            applyAppearanceAll()
         }
+    }
+
+    /// 外观变化时，所有子键盘一起换色（白天/黑夜自动跟随系统）
+    private func applyAppearanceAll() {
+        let style = traitCollection.userInterfaceStyle
+        applyAppearance()
+        gridView.applyAppearance(style, mode: currentMode)
+        qwertyView.applyAppearance(style)
+        emojiView.applyAppearance(style)
+        refreshCandidates()
+    }
+
+    /// 不同键盘形态的高度不同
+    private func mainKeyboardHeightChanged() {
+        updateHeight()
     }
 
     private func applyAppearance() {
         view.backgroundColor = KeyboardTheme.keyboardBackground(for: traitCollection.userInterfaceStyle)
-        if let height = settings?.keyboardHeight {
-            heightConstraint?.constant = CGFloat(height)
+    }
+
+    /// 各形态的总高度（含候选栏）
+    private var requiredHeight: CGFloat {
+        switch mainKeyboard {
+        case .t9:
+            return KeyboardTheme.totalHeight
+        case .qwerty:
+            // 4 行 82 + 3 个 11 间隙 + 底部条 52 + 上下留白 + 候选栏 44
+            return KeyboardTheme.candidateBarHeight
+                + 82 * 4 + 11 * 3 + 52 + 10 + 8
+        case .emoji:
+            return 36 + 2 + 82 * 2 + 18 + 10
         }
     }
 
     private func updateHeight() {
         if heightConstraint == nil {
-            let h = view.heightAnchor.constraint(equalToConstant: KeyboardTheme.totalHeight)
+            let h = view.heightAnchor.constraint(equalToConstant: requiredHeight)
             h.priority = .defaultHigh
             h.isActive = true
             heightConstraint = h
         }
-        heightConstraint?.constant = max(216, KeyboardTheme.totalHeight)
+        heightConstraint?.constant = max(216, requiredHeight)
+        view.setNeedsLayout()
     }
 
     // MARK: - 输入处理

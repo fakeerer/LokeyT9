@@ -31,6 +31,21 @@ public final class KeyButton: UIControl {
     private var currentStyle: Style = .letter
     private var touchExpandedInsets = UIEdgeInsets(top: -2, left: -2, bottom: -2, right: -2)
 
+    // MARK: - 全键盘样式
+    //
+    // 参考图的关键视觉差异：
+    //   · 大圆角 17pt（九键是 5pt）
+    //   · 中灰键帽 + 深色底盘
+    //   · 字号更大，居中
+    // 这里用 qwertyStyle 开关切换，不影响九键外观。
+
+    var qwertyStyle = false {
+        didSet {
+            guard qwertyStyle != oldValue else { return }
+            layer.cornerRadius = qwertyStyle ? 17 : KeyboardTheme.keyCornerRadius
+        }
+    }
+
     // MARK: - 初始化
 
     public override init(frame: CGRect) {
@@ -168,12 +183,22 @@ public final class KeyButton: UIControl {
                     let appearance = self.traitCollection.userInterfaceStyle
                     if self.currentStyle == .accent {
                         self.backgroundColor = UIColor(red: 0.0, green: 0.40, blue: 0.87, alpha: 1.0)
+                    } else if self.qwertyStyle {
+                        // 全键盘用苹果官方高亮色
+                        self.backgroundColor = Theme.highlight(for: appearance)
                     } else {
                         self.backgroundColor = KeyboardTheme.keyHighlight(for: appearance)
                     }
-                    self.transform = CGAffineTransform(scaleX: 0.97, y: 0.97)
+                    // 苹果键帽按下是「回弹感」，不缩放，只变亮
+                    if !self.qwertyStyle {
+                        self.transform = CGAffineTransform(scaleX: 0.97, y: 0.97)
+                    }
                 } else {
-                    self.setAppearance(self.traitCollection.userInterfaceStyle)
+                    if self.qwertyStyle {
+                        self.setQWERTYAppearance(self.traitCollection.userInterfaceStyle)
+                    } else {
+                        self.setAppearance(self.traitCollection.userInterfaceStyle)
+                    }
                     self.transform = .identity
                 }
             }
@@ -285,5 +310,51 @@ public final class KeyButton: UIControl {
             return
         }
         super.endTracking(touch, with: event)
+    }
+
+    // MARK: - 全键盘样式：对外接口
+
+    /// 设置纯文字（全键盘用）
+    func setQWERTYTitle(_ text: String, fontSize: CGFloat) {
+        titleLabel.isHidden = false
+        digitLabel.isHidden = true
+        iconView.isHidden = true
+        titleLabel.text = text
+        titleLabel.font = .systemFont(ofSize: fontSize, weight: .regular)
+        accessibilityLabel = text
+    }
+
+    /// 设置图标（全键盘用）
+    func setQWERTYIcon(_ image: UIImage?) {
+        titleLabel.isHidden = true
+        digitLabel.isHidden = true
+        iconView.isHidden = false
+        iconView.image = image?.withRenderingMode(.alwaysTemplate)
+        iconView.image = image
+    }
+
+    /// 应用全键盘配色（苹果官方键盘白/夜双套）
+    func setQWERTYAppearance(_ style: UIUserInterfaceStyle) {
+        // 全键盘下区分「字母/数字键」与「功能键」两类底色
+        let isFunction: Bool
+        switch currentStyle {
+        case .function, .accent: isFunction = true
+        case .letter: isFunction = false
+        }
+
+        backgroundColor = isFunction
+            ? Theme.functionKeyBackground(for: style)
+            : Theme.keyBackground(for: style)
+
+        let color = Theme.title(for: style)
+        titleLabel.textColor = color
+        iconView.tintColor = color
+        digitLabel.textColor = color.withAlphaComponent(0.55)
+        layer.cornerRadius = 17
+    }
+
+    /// 设置是否为功能键（供全键盘判断底色）
+    func setQWERTYStyleRole(function: Bool) {
+        currentStyle = function ? .function : .letter
     }
 }
