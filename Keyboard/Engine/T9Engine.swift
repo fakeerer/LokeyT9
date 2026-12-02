@@ -28,7 +28,7 @@ import Foundation
 /// 候选词
 public struct Candidate {
     public enum Source {
-        case userLexicon   // 用户自造 / 高频
+        case userPhrase    // 用户学过的词
         case exact         // 按键完全匹配
         case prefix        // 前缀预测
         case jianpin       // 简拼
@@ -52,7 +52,7 @@ public struct Candidate {
 public final class T9Engine {
 
     private let lexicon: Lexicon
-    private let userLexicon: UserLexicon
+    private let userStore: UserStore
     private let settings: KeyboardSettings
 
     /// 当前输入的数字序列
@@ -66,9 +66,9 @@ public final class T9Engine {
 
     public var onCandidatesChanged: (() -> Void)?
 
-    public init(lexicon: Lexicon, userLexicon: UserLexicon, settings: KeyboardSettings) {
+    public init(lexicon: Lexicon, userStore: UserStore, settings: KeyboardSettings) {
         self.lexicon = lexicon
-        self.userLexicon = userLexicon
+        self.userStore = userStore
         self.settings = settings
     }
 
@@ -100,11 +100,19 @@ public final class T9Engine {
 
     public func selectCandidate(at index: Int) -> String? {
         guard index >= 0 && index < candidates.count else { return nil }
-        let text = candidates[index].text
-        userLexicon.boost(word: text)
-        lastCommitted = text
+        let cand = candidates[index]
+        // 学习：选中的词加权，排在它前面的词记为「被跳过」
+        userStore.boost(surface: cand.text, keys: currentKeys, pinyin: cand.pinyin)
+        for i in 0..<index {
+            userStore.recordSkip(surface: candidates[i].text)
+        }
+        // 上下文搭配
+        if !lastCommitted.isEmpty {
+            userStore.recordBigram(previous: lastCommitted, next: cand.text)
+        }
+        lastCommitted = cand.text
         clear()
-        return text
+        return cand.text
     }
 
     public func commitFirstCandidate() -> String? {
@@ -130,18 +138,19 @@ public final class T9Engine {
         func add(_ e: LexiconEntry, _ source: Candidate.Source, _ bonus: Int) {
             guard !e.word.isEmpty, !seen.contains(e.word) else { return }
             seen.insert(e.word)
-            let userBoost = userLexicon.weight(for: e.word) * 40_000
+            let userBoost = userStore.weight(for: e.word) * 40_000
             let score = e.baseFreq + bonus + userBoost
             pool.append(Candidate(text: e.word, pinyin: e.pinyin,
                                   source: source, score: score))
         }
 
         // 1. 用户词最高优先
-        for w in userLexicon.userWords(matchingKeys: currentKeys).prefix(10) {
+        for w in userStore.userWords(matchingKeys: currentKeys).prefix(10) {
             if !seen.contains(w) {
                 seen.insert(w)
-                pool.append(Candidate(text: w, pinyin: "", source: .userLexicon,
-                                      score: 9_000_000))
+                let wgt = userStore.weight(for: w)
+                pool.append(Candidate(text: w, pinyin: "", source: .userPhrase,
+                                      score: 9_000_000 + wgt * 1000))
             }
         }
 
@@ -169,7 +178,7 @@ public final class T9Engine {
 
         // 5. 上下文联想：上次上屏的词，若与新输入有搭配频次，提前
         if !lastCommitted.isEmpty && settings.enableContextBoost {
-            let ctxBonus = userLexicon.contextBonus(after: lastCommitted)
+            let ctxBonus = userStore.contextBonus(after: lastCommitted)
             if !ctxBonus.isEmpty {
                 for (word, cnt) in ctxBonus {
                     guard !seen.contains(word) else { continue }

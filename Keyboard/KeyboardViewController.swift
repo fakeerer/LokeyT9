@@ -18,7 +18,7 @@ public final class KeyboardViewController: UIInputViewController {
 
     private var engine: T9Engine!
     private var settings: KeyboardSettings!
-    private var userLexicon: UserLexicon!
+    private var userStore: UserStore!
     private var lexicon: Lexicon!
 
     // MARK: - 视图
@@ -62,12 +62,12 @@ public final class KeyboardViewController: UIInputViewController {
 
         let container = FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: KeyboardSettings.Keys.appGroupID)
-        userLexicon = UserLexicon(containerURL: container)
+        userStore = UserStore(containerURL: container)
 
         lexicon = Lexicon()
         loadLexicon()
 
-        engine = T9Engine(lexicon: lexicon, userLexicon: userLexicon, settings: settings)
+        engine = T9Engine(lexicon: lexicon, userStore: userStore, settings: settings)
         engine.onCandidatesChanged = { [weak self] in
             self?.refreshCandidates()
         }
@@ -270,7 +270,7 @@ public final class KeyboardViewController: UIInputViewController {
 
         // 记录上下文搭配：上一次上屏词 → 本次词
         if !lastCommittedWord.isEmpty {
-            userLexicon.recordContext(previous: lastCommittedWord, next: output)
+            userStore.recordBigram(previous: lastCommittedWord, next: output)
         }
         lastCommittedWord = output
 

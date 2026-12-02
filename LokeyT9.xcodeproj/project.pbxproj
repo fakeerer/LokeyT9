@@ -20,7 +20,7 @@
 		A100000B /* PinyinSyllable.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000B; };
 		A100000C /* PinyinSegmenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000C; };
 		A100000D /* Lexicon.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000D; };
-		A100000E /* UserLexicon.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000E; };
+		A100000E /* UserStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000E; };
 		A100000F /* T9Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000F; };
 		A1000010 /* KeyboardSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000010; };
 		A1000011 /* BuiltinLexicon.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000011; };
@@ -32,6 +32,8 @@
 		A1000017 /* Keyboard.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = C1000001; };
 		A1000018 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = B1000017; };
 		A1000100 /* KeyboardSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000010; };
+		A1000101 /* ImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000101; };
+		A1000019 /* LexiconImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000019; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -58,9 +60,11 @@
 		B100000B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinyinSyllable.swift; sourceTree = "<group>"; };
 		B100000C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinyinSegmenter.swift; sourceTree = "<group>"; };
 		B100000D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lexicon.swift; sourceTree = "<group>"; };
-		B100000E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserLexicon.swift; sourceTree = "<group>"; };
+		B100000E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserStore.swift; sourceTree = "<group>"; };
+		B1000019 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LexiconImporter.swift; sourceTree = "<group>"; };
 		B100000F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T9Engine.swift; sourceTree = "<group>"; };
 		B1000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSettings.swift; sourceTree = "<group>"; };
+		B1000101 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportView.swift; sourceTree = "<group>"; };
 		B1000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinLexicon.swift; sourceTree = "<group>"; };
 		B1000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuzzyPinyin.swift; sourceTree = "<group>"; };
 		B1000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptConverter.swift; sourceTree = "<group>"; };
@@ -108,7 +112,7 @@
 		G1000002 /* App */ = {
 			isa = PBXGroup;
 			children = (
-				B1000001, B1000002, B1000003, B1000004,
+				B1000001, B1000002, B1000003, B1000004, B1000101,
 				C1000003, C1000004,
 			);
 			path = App;
@@ -141,7 +145,7 @@
 		};
 		G1000008 /* Features */ = {
 			isa = PBXGroup;
-			children = (B1000012, B1000013, B1000014, B1000015);
+			children = (B1000012, B1000013, B1000014, B1000015, B1000019);
 			path = Features;
 			sourceTree = "<group>";
 		};
@@ -249,7 +253,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000001, A1000002, A1000003, A1000004,
-				A1000100,
+				A1000100, A1000101,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -260,7 +264,7 @@
 				A1000005, A1000006, A1000007, A1000008, A1000009,
 				A100000A, A100000B, A100000C, A100000D, A100000E,
 				A100000F, A1000010, A1000011, A1000012, A1000013,
-				A1000014, A1000015,
+				A1000014, A1000015, A1000019,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

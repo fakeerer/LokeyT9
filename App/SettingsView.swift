@@ -46,6 +46,19 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            // 词库（导入 / 导出 / 查看自造词）—— 放最上面，这是本输入法最核心的差异点
+            Section {
+                NavigationLink {
+                    ImportView()
+                } label: {
+                    Label("词库管理", systemImage: "books.vertical")
+                }
+            } header: {
+                Text("词库")
+            } footer: {
+                Text("导入 Rime 自定义词组表、拼音词库、纯文本词表，或本 App 导出的备份。导入后键盘立即可用。")
+            }
+
             // 输入方式
             Section {
                 Toggle("简拼输入（zg → 中国）", isOn: binding(\KeyboardSettings.enableJianpin))
