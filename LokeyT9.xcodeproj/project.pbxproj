@@ -31,6 +31,7 @@
 		A1000016 /* lexicon.sqlite in Resources */ = {isa = PBXBuildFile; fileRef = B1000016; };
 		A1000017 /* Keyboard.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = C1000001; };
 		A1000018 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = B1000017; };
+		A1000100 /* KeyboardSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000010; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -248,6 +249,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000001, A1000002, A1000003, A1000004,
+				A1000100,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

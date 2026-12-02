@@ -48,17 +48,17 @@ struct SettingsView: View {
         Form {
             // 输入方式
             Section {
-                Toggle("简拼输入（zg → 中国）", isOn: binding(\.enableJianpin))
-                Toggle("模糊音（zh/z、n/l、an/ang）", isOn: binding(\.enableFuzzy))
-                Toggle("繁体输出", isOn: binding(\.enableTraditional))
+                Toggle("简拼输入（zg → 中国）", isOn: binding(\KeyboardSettings.enableJianpin))
+                Toggle("模糊音（zh/z、n/l、an/ang）", isOn: binding(\KeyboardSettings.enableFuzzy))
+                Toggle("繁体输出", isOn: binding(\KeyboardSettings.enableTraditional))
             } header: {
                 Text("输入方式")
             }
 
             // 键盘行为
             Section {
-                Toggle("显示数字行", isOn: binding(\.showNumberRow))
-                Toggle("双击空格输入句号", isOn: binding(\.periodOnDoubleSpace))
+                Toggle("显示数字行", isOn: binding(\KeyboardSettings.showNumberRow))
+                Toggle("双击空格输入句号", isOn: binding(\KeyboardSettings.periodOnDoubleSpace))
             } header: {
                 Text("键盘行为")
             }
