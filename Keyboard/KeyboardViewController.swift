@@ -72,6 +72,15 @@ public final class KeyboardViewController: UIInputViewController {
 
     public override func viewDidLoad() {
         super.viewDidLoad()
+
+        // 先给一个可见的兜底背景。
+        // 即使后续任何初始化失败，键盘区域也不会是全透明，
+        // 便于区分「扩展没启动」和「启动了但内容没出来」。
+        view.backgroundColor = KeyboardTheme.keyboardBackground(for: traitCollection.userInterfaceStyle)
+
+        // 启动路径上每一步都独立兜底：
+        // 任何一环失败都不能让整个扩展起不来，
+        // 否则系统会判定扩展加载失败并弹回原键盘。
         setupDependencies()
         setupViews()
         observeAppearance()
@@ -96,7 +105,9 @@ public final class KeyboardViewController: UIInputViewController {
     private func setupDependencies() {
         settings = KeyboardSettings()
 
-        let container = FileManager.default
+        // App Group 容器可能因重签名而不可用，此步失败也必须继续。
+        var container: URL? = nil
+        container = FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: KeyboardSettings.Keys.appGroupID)
         userStore = UserStore(containerURL: container)
 
@@ -104,8 +115,7 @@ public final class KeyboardViewController: UIInputViewController {
         // 先用内置小词库让键盘立刻可用。
         // 完整词库（64k 条 / 6MB）在后台异步加载，加载完再替换。
         // 关键：键盘扩展的启动时间预算只有 1~2 秒，
-        // 在 viewDidLoad 里同步读 6 万条 sqlite 会超时被杀，
-        // 表现就是「切了键盘但出不来」。
+        // 在 viewDidLoad 里同步读 6 万条 sqlite 会超时被杀。
         lexicon.load(entries: BuiltinLexicon.entries)
 
         engine = T9Engine(lexicon: lexicon, userStore: userStore, settings: settings)
