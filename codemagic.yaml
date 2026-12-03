@@ -157,6 +157,34 @@ workflows:
           echo "=== extension check ==="
           unzip -l Fox.ipa | grep -i appex | head -n 10 || echo "no appex found"
 
+      - name: Verify IPA contents
+        script: |
+          set +e
+          APP=$(find build/LokeyT9.xcarchive/Products -name "*.app" -maxdepth 3 | head -n 1)
+          APEX="$APP/PlugIns/Keyboard.appex"
+          echo "=== appex path: $APEX ==="
+          ls -la "$APEX" || echo "!!! appex 不存在 !!!"
+          echo
+          echo "=== 键盘二进制大小 ==="
+          ls -lh "$APEX/Keyboard" 2>/dev/null
+          echo
+          echo "=== 检查新类是否编进二进制 ==="
+          BIN="$APEX/Keyboard"
+          for sym in QWERTYKeyboardView EmojiKeyboardView EmojiData QWERTYTheme UserStore; do
+            if strings "$BIN" 2>/dev/null | grep -q "$sym"; then
+              echo "  OK   $sym"
+            else
+              echo "  MISS $sym  <-- 没进二进制"
+            fi
+          done
+          echo
+          echo "=== 词库是否打进 appex ==="
+          ls -lh "$APEX/lexicon.sqlite" 2>/dev/null || echo "!!! lexicon.sqlite 缺失 !!!"
+          echo
+          echo "=== 编译文件数 ==="
+          grep -c 'CompileSwift' build.log 2>/dev/null || echo "build.log 无 CompileSwift 记录"
+
+
     artifacts:
       - build.log
       - Fox.ipa
