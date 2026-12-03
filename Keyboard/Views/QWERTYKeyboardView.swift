@@ -54,6 +54,7 @@ public final class QWERTYKeyboardView: UIView {
 
     private let contentStack = UIStackView()
     private var spaceButton: KeyButton?
+    private var searchButton: KeyButton?
     private var lastPanX: CGFloat = 0
 
     // MARK: - 尺寸
@@ -197,7 +198,6 @@ public final class QWERTYKeyboardView: UIView {
                 c.isActive = true
 
                 if key.kind == .space { spaceButton = btn }
-                if key.kind == .search { searchButton = btn }
             }
 
             contentStack.addArrangedSubview(stack)
