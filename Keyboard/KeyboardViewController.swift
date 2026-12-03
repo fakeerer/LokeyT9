@@ -73,17 +73,22 @@ public final class KeyboardViewController: UIInputViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()
 
-        // 先给一个可见的兜底背景。
-        // 即使后续任何初始化失败，键盘区域也不会是全透明，
-        // 便于区分「扩展没启动」和「启动了但内容没出来」。
-        view.backgroundColor = KeyboardTheme.keyboardBackground(for: traitCollection.userInterfaceStyle)
+        // 启动诊断：把每一步写进共享容器里的日志文件。
+        // 扩展崩溃时 os_log 常常来不及落盘，但直接写文件可靠。
+        KLog.mark("viewDidLoad.begin")
 
-        // 启动路径上每一步都独立兜底：
-        // 任何一环失败都不能让整个扩展起不来，
-        // 否则系统会判定扩展加载失败并弹回原键盘。
+        // 先给一个可见的兜底背景。
+        view.backgroundColor = KeyboardTheme.keyboardBackground(for: traitCollection.userInterfaceStyle)
+        KLog.mark("background.set")
+
         setupDependencies()
+        KLog.mark("dependencies.done")
+
         setupViews()
+        KLog.mark("views.done")
+
         observeAppearance()
+        KLog.mark("viewDidLoad.end")
     }
 
     public override func viewWillAppear(_ animated: Bool) {
@@ -104,12 +109,15 @@ public final class KeyboardViewController: UIInputViewController {
 
     private func setupDependencies() {
         settings = KeyboardSettings()
+        KLog.mark("dep.settings")
 
         // App Group 容器可能因重签名而不可用，此步失败也必须继续。
-        var container: URL? = nil
-        container = FileManager.default
+        let container = FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: KeyboardSettings.Keys.appGroupID)
+        KLog.mark("dep.container=\(container == nil ? "nil" : "ok")")
+
         userStore = UserStore(containerURL: container)
+        KLog.mark("dep.userStore")
 
         lexicon = Lexicon()
         // 先用内置小词库让键盘立刻可用。
@@ -117,15 +125,18 @@ public final class KeyboardViewController: UIInputViewController {
         // 关键：键盘扩展的启动时间预算只有 1~2 秒，
         // 在 viewDidLoad 里同步读 6 万条 sqlite 会超时被杀。
         lexicon.load(entries: BuiltinLexicon.entries)
+        KLog.mark("dep.builtinLexicon=\(lexicon.entryCount)")
 
         engine = T9Engine(lexicon: lexicon, userStore: userStore, settings: settings)
         engine.onCandidatesChanged = { [weak self] in
             self?.refreshCandidates()
         }
+        KLog.mark("dep.engine")
 
         // 功能 7：按键音效
         KeySound.shared.configure(enabled: settings.enableKeySound,
                                   volume: Float(settings.keySoundVolume))
+        KLog.mark("dep.keySound")
 
         // 后台加载完整词库
         loadFullLexiconInBackground()
@@ -161,6 +172,7 @@ public final class KeyboardViewController: UIInputViewController {
 
     private func setupViews() {
         view.backgroundColor = KeyboardTheme.keyboardBackground(for: traitCollection.userInterfaceStyle)
+        KLog.mark("views.bg")
 
         rootView.axis = .vertical
         rootView.spacing = 0
@@ -173,11 +185,13 @@ public final class KeyboardViewController: UIInputViewController {
             rootView.topAnchor.constraint(equalTo: view.topAnchor),
             rootView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
         ])
+        KLog.mark("views.rootConstraints")
 
         rootView.addArrangedSubview(candidateBar)
         // 只装当前形态的键盘视图；其余按需在 showKeyboard 里挂载，
         // 避免多个键盘视图的固定高度约束互相冲突导致键盘无法显示。
         rootView.addArrangedSubview(gridView)
+        KLog.mark("views.arrangedSubviews")
 
         candidateBar.setContentHuggingPriority(.required, for: .vertical)
         candidateBar.setContentCompressionResistancePriority(.required, for: .vertical)
@@ -185,6 +199,7 @@ public final class KeyboardViewController: UIInputViewController {
         gridView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
 
         bindGridEvents()
+        KLog.mark("views.bound")
         // qwertyView / emojiView 的绑定推迟到首次创建时（见 attachIfNeeded），
         // 否则这里的访问会立刻实例化两个 lazy 视图，启动开销又回来了。
 

@@ -47,6 +47,9 @@
 		A100010D /* QWERTYKeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000107; };
 		A100010E /* EmojiKeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000108; };
 		A100010F /* EmojiData.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000109; };
+		A1000110 /* KLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100010A; };
+		A1000111 /* StartupLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100010B; };
+		A1000112 /* KLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100010A; };
 		A1000019 /* LexiconImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000019; };
 /* End PBXBuildFile section */
 
@@ -87,6 +90,8 @@
 		B1000107 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QWERTYKeyboardView.swift; sourceTree = "<group>"; };
 		B1000108 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmojiKeyboardView.swift; sourceTree = "<group>"; };
 		B1000109 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmojiData.swift; sourceTree = "<group>"; };
+		B100010A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KLog.swift; sourceTree = "<group>"; };
+		B100010B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartupLogView.swift; sourceTree = "<group>"; };
 		B1000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuiltinLexicon.swift; sourceTree = "<group>"; };
 		B1000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuzzyPinyin.swift; sourceTree = "<group>"; };
 		B1000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptConverter.swift; sourceTree = "<group>"; };
@@ -135,6 +140,7 @@
 			isa = PBXGroup;
 			children = (
 				B1000001, B1000002, B1000003, B1000004, B1000101,
+				B100010B,
 				C1000003, C1000004,
 			);
 			path = App;
@@ -162,7 +168,8 @@
 		};
 		G1000007 /* Engine */ = {
 			isa = PBXGroup;
-			children = (B100000A, B100000B, B100000C, B100000D, B100000E, B100000F, B1000010, B1000011);
+			children = (B100000A, B100000B, B100000C, B100000D, B100000E, B100000F, B1000010, B1000011,
+			            B100010A);
 			path = Engine;
 			sourceTree = "<group>";
 		};
@@ -280,6 +287,7 @@
 				A1000100, A1000101,
 				A1000106, A1000107, A1000108,
 				A1000109, A100010A, A100010B,
+				A1000111, A1000112,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -293,6 +301,7 @@
 				A1000014, A1000015, A1000019,
 				A1000102, A1000103, A1000104, A1000105,
 				A100010C, A100010D, A100010E, A100010F,
+				A1000110,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

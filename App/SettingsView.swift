@@ -260,6 +260,19 @@ struct SettingsView: View {
                 Text("输入一组词 → 删掉其中几个字 → 重新输入并选一个新字，键盘会记住「你真正想要的那组词」。\n下次输入同样的拼音，改过的词会排在最前面。")
             }
 
+            // ── 诊断 ──────────────────────────────────────
+            Section {
+                NavigationLink {
+                    StartupLogView()
+                } label: {
+                    Label("键盘启动日志", systemImage: "doc.text.magnifyingglass")
+                }
+            } header: {
+                Text("诊断")
+            } footer: {
+                Text("如果键盘切不出来，先来这里看日志。日志会显示扩展执行到了哪一步。")
+            }
+
             // ── 快捷短语 ──────────────────────────────────
             Section {
                 ForEach(Array(shortcuts.keys).sorted(), id: \.self) { key in
