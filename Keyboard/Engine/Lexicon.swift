@@ -51,7 +51,7 @@ private final class TrieNode {
 
 public final class Lexicon {
 
-    private let root = TrieNode()
+    private var root = TrieNode()
     /// 简拼 → 词条（首字母串，如 "zg" → 中国）
     private var byJianpin: [String: [LexiconEntry]] = [:]
 
@@ -61,6 +61,16 @@ public final class Lexicon {
     private let maxKeyLength = 24
 
     public init() {}
+
+    /// 从另一个已加载完成的 Lexicon 接管数据。
+    /// 用途：键盘扩展启动时先用内置小词库保证可用，
+    /// 完整词库在后台线程加载完毕后再一次性换上，避免同步加载超时。
+    public func adopt(from other: Lexicon) {
+        self.root = other.root
+        self.byJianpin = other.byJianpin
+        self.entryCount = other.entryCount
+        self.loaded = other.loaded
+    }
 
     // MARK: - 加载
 

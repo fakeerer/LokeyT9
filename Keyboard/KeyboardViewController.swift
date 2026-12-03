@@ -101,7 +101,12 @@ public final class KeyboardViewController: UIInputViewController {
         userStore = UserStore(containerURL: container)
 
         lexicon = Lexicon()
-        loadLexicon()
+        // 先用内置小词库让键盘立刻可用。
+        // 完整词库（64k 条 / 6MB）在后台异步加载，加载完再替换。
+        // 关键：键盘扩展的启动时间预算只有 1~2 秒，
+        // 在 viewDidLoad 里同步读 6 万条 sqlite 会超时被杀，
+        // 表现就是「切了键盘但出不来」。
+        lexicon.load(entries: BuiltinLexicon.entries)
 
         engine = T9Engine(lexicon: lexicon, userStore: userStore, settings: settings)
         engine.onCandidatesChanged = { [weak self] in
@@ -111,20 +116,35 @@ public final class KeyboardViewController: UIInputViewController {
         // 功能 7：按键音效
         KeySound.shared.configure(enabled: settings.enableKeySound,
                                   volume: Float(settings.keySoundVolume))
+
+        // 后台加载完整词库
+        loadFullLexiconInBackground()
     }
 
-    private func loadLexicon() {
-        // 1. 优先加载打包在扩展里的 sqlite 词库
-        if let url = Bundle.main.url(forResource: "lexicon", withExtension: "sqlite") {
+    /// 后台加载 sqlite 词库，完成后热替换并刷新候选
+    private func loadFullLexiconInBackground() {
+        guard let url = Bundle.main.url(forResource: "lexicon", withExtension: "sqlite") else {
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            // 先在后台线程把整张表读进来（这一步最耗时）
+            let full = Lexicon()
             do {
-                try lexicon.load(databaseURL: url)
-                return
+                try full.load(databaseURL: url)
             } catch {
-                // 落到内置小词库
+                return
+            }
+            // 回主线程替换
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                // 直接换掉引擎持有的词库引用
+                self.lexicon.adopt(from: full)
+                // 若有正在输入的拼音，重算候选
+                if !self.engine.currentKeys.isEmpty {
+                    self.engine.refreshCandidates()
+                }
             }
         }
-        // 2. 回退：内置常用词（保证键盘永远可用）
-        lexicon.load(entries: BuiltinLexicon.entries)
     }
 
     // MARK: - 视图搭建

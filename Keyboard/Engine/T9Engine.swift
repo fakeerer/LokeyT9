@@ -147,6 +147,12 @@ public final class T9Engine {
     /// 当前输入串（原始数字）
     public var rawKeys: String { currentKeys }
 
+    /// 词库在后台加载完成后，重算当前候选
+    public func refreshCandidates() {
+        guard !currentKeys.isEmpty else { return }
+        recompute()
+    }
+
     /// 上屏后重新算一批「后续候选」（表情联想用）
     public func predictAfterCommit(_ word: String) -> [Candidate] {
         guard settings.enableEmojiPredict else { return [] }
