@@ -25,8 +25,15 @@ public final class KeyboardViewController: UIInputViewController {
 
     private let candidateBar = CandidateBar()
     private let gridView = T9GridView()
-    private let qwertyView = QWERTYKeyboardView()
-    private let emojiView = EmojiKeyboardView()
+    // 全键盘与表情面板改为 lazy：键盘扩展启动有严格时间预算，
+    // 在 viewDidLoad 前同步构造三个键盘视图（表情要建 1400+ 项的数组）
+    // 会拖慢启动，超时后系统直接杀掉扩展，表现为「键盘切不出来」。
+    private lazy var qwertyView = QWERTYKeyboardView()
+    private lazy var emojiView = EmojiKeyboardView()
+
+    /// 已创建标记：用于避免 lazy 视图被无意义地实例化
+    private var qwertyCreated = false
+    private var emojiCreated = false
     private let rootView = UIStackView()
 
     /// 当前主键盘形态：九键 / 全键盘 / 表情
@@ -138,17 +145,18 @@ public final class KeyboardViewController: UIInputViewController {
         ])
 
         rootView.addArrangedSubview(candidateBar)
+        // 只装当前形态的键盘视图；其余按需在 showKeyboard 里挂载，
+        // 避免多个键盘视图的固定高度约束互相冲突导致键盘无法显示。
         rootView.addArrangedSubview(gridView)
-        rootView.addArrangedSubview(qwertyView)
-        rootView.addArrangedSubview(emojiView)
 
-        // 默认显示九键，其余隐藏
-        qwertyView.isHidden = true
-        emojiView.isHidden = true
+        candidateBar.setContentHuggingPriority(.required, for: .vertical)
+        candidateBar.setContentCompressionResistancePriority(.required, for: .vertical)
+        gridView.setContentHuggingPriority(.defaultLow, for: .vertical)
+        gridView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
 
         bindGridEvents()
-        bindQWERTYEvents()
-        bindEmojiEvents()
+        // qwertyView / emojiView 的绑定推迟到首次创建时（见 attachIfNeeded），
+        // 否则这里的访问会立刻实例化两个 lazy 视图，启动开销又回来了。
 
         // 手势开关（设置可能随时变，这里读一次；viewWillAppear 里会再同步）
         applyGestureSettings()
@@ -272,16 +280,63 @@ public final class KeyboardViewController: UIInputViewController {
     // MARK: - 键盘形态切换
 
     private func showKeyboard(_ target: MainKeyboard) {
+        guard target != mainKeyboard else { return }
         mainKeyboard = target
 
-        gridView.isHidden = target != .t9
-        qwertyView.isHidden = target != .qwerty
-        emojiView.isHidden = target != .emoji
+        // 只保留当前键盘视图在层级里。
+        // 若三个视图同时挂在 stack 上，各自的固定高度约束会互相冲突，
+        // 导致 view 高度算不出来，系统会拒绝显示键盘。
+        // 注意：这里不能用数组遍历，否则会立即实例化 lazy 视图。
+        func detach(_ v: UIView) {
+            v.isHidden = true
+            if v.superview === rootView {
+                rootView.removeArrangedSubview(v)
+                v.removeFromSuperview()
+            }
+        }
+
+        switch target {
+        case .t9:
+            if qwertyCreated { detach(qwertyView) }
+            if emojiCreated { detach(emojiView) }
+            attachIfNeeded(gridView)
+
+        case .qwerty:
+            detach(gridView)
+            if emojiCreated { detach(emojiView) }
+            if !qwertyCreated {
+                qwertyCreated = true
+                bindQWERTYEvents()          // 首次创建时才绑定
+                qwertyView.applyAppearance(traitCollection.userInterfaceStyle)
+            }
+            attachIfNeeded(qwertyView)
+
+        case .emoji:
+            detach(gridView)
+            if qwertyCreated { detach(qwertyView) }
+            if !emojiCreated {
+                emojiCreated = true
+                bindEmojiEvents()           // 首次创建时才绑定
+                emojiView.applyAppearance(traitCollection.userInterfaceStyle)
+            }
+            attachIfNeeded(emojiView)
+        }
 
         // 候选栏在表情面板下隐藏
         candidateBar.isHidden = target == .emoji
 
+        rootView.setNeedsLayout()
+        view.setNeedsLayout()
         mainKeyboardHeightChanged()
+    }
+
+    private func attachIfNeeded(_ v: UIView) {
+        v.isHidden = false
+        if v.superview == nil {
+            rootView.addArrangedSubview(v)
+        }
+        v.setContentHuggingPriority(.defaultLow, for: .vertical)
+        v.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
     }
 
     private func showEmojiKeyboard() {
@@ -289,6 +344,7 @@ public final class KeyboardViewController: UIInputViewController {
     }
 
     private func toggleQWERTYPage() {
+        guard qwertyCreated else { return }
         switch qwertyView.page {
         case .letters, .typing:
             qwertyView.setPage(.numbers)
@@ -357,8 +413,8 @@ public final class KeyboardViewController: UIInputViewController {
         let style = traitCollection.userInterfaceStyle
         applyAppearance()
         gridView.applyAppearance(style, mode: currentMode)
-        qwertyView.applyAppearance(style)
-        emojiView.applyAppearance(style)
+        if qwertyCreated { qwertyView.applyAppearance(style) }
+        if emojiCreated { emojiView.applyAppearance(style) }
         refreshCandidates()
     }
 
@@ -377,11 +433,13 @@ public final class KeyboardViewController: UIInputViewController {
         case .t9:
             return KeyboardTheme.totalHeight
         case .qwerty:
-            // 4 行 82 + 3 个 11 间隙 + 底部条 52 + 上下留白 + 候选栏 44
+            // 与 QWERTYKeyboardView 内部约束精确对齐：
+            // 候选栏 44 + 4 行 x82 + 3 个间隙 x11 + 底部条 52 + 上 6 下 4
             return KeyboardTheme.candidateBarHeight
-                + 82 * 4 + 11 * 3 + 52 + 10 + 8
+                + 82 * 4 + 11 * 3 + 52 + 6 + 4
         case .emoji:
-            return 36 + 2 + 82 * 2 + 18 + 10
+            // 分类条 36 + 间隔 2 + 网格 4 行(由剩余空间决定) + 页码 18 + 上下 10
+            return 36 + 2 + 18 + 10 + 82 * 4
         }
     }
 
