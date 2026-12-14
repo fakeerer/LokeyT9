@@ -30,3 +30,6 @@ lk.tmp
 
 # 本地备份
 _backup/
+
+# 构建产物：dist 目录里的安装包要能提交
+!dist/*.ipa

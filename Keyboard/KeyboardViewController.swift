@@ -87,6 +87,11 @@ public final class KeyboardViewController: UIInputViewController {
         setupViews()
         KLog.mark("views.done")
 
+        // 启动时就把高度约束建好，别等到第一次布局才建：
+        // 首次布局时系统要立刻拿到输入视图的高度，晚一步就会被当成 0 高度。
+        updateHeight()
+        KLog.mark("height.set")
+
         observeAppearance()
         KLog.mark("viewDidLoad.end")
     }
@@ -491,7 +496,9 @@ public final class KeyboardViewController: UIInputViewController {
     private func updateHeight() {
         if heightConstraint == nil {
             let h = view.heightAnchor.constraint(equalToConstant: requiredHeight)
-            h.priority = .defaultHigh
+            // 用 999 而不是 .defaultHigh(750)：系统给键盘的候选高度优先级高于 750 时，
+            // 750 的约束会被直接放弃，view 高度算不出来，表现就是「点了输入框不出键盘」。
+            h.priority = UILayoutPriority(999)
             h.isActive = true
             heightConstraint = h
         }
