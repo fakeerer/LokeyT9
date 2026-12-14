@@ -19,6 +19,13 @@
 //
 
 import UIKit
+import os
+
+/// 统一日志通道：subsystem 固定，方便在设备上用
+///   pymobiledevice3 syslog live | grep com.lokeyt9.diag
+/// 过滤。写在文件里的日志只有扩展自己的沙盒能读，宿主 App 读不到，
+/// 所以真正的读取通道必须是统一日志。
+private let diag = Logger(subsystem: "com.lokeyt9.diag", category: "keyboard")
 
 public final class KeyboardViewController: UIInputViewController {
 
@@ -31,6 +38,12 @@ public final class KeyboardViewController: UIInputViewController {
         writeDiag("A:viewDidLoad.enter")
 
         view.backgroundColor = .systemGray5
+
+        // 键盘高度：UIInputViewController 的 view 没有固有高度，
+        // 只给 centerX/centerY 约束时系统可能按 0 高度布局。
+        let heightLock = view.heightAnchor.constraint(equalToConstant: 260)
+        heightLock.priority = .defaultHigh
+        heightLock.isActive = true
 
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
         statusLabel.text = "LOKEY-T9 已启动"
@@ -92,12 +105,16 @@ public final class KeyboardViewController: UIInputViewController {
         writeDiag("D:viewDidAppear 扩展显示成功")
     }
 
-    /// 诊断写入：不依赖 App Group，直接写沙盒 Documents
+    /// 诊断写入：统一日志 + 沙盒文件双通道
     private func writeDiag(_ s: String) {
         NSLog("[LokeyT9-DIAG] %@", s)
+        diag.notice("\(s, privacy: .public)")
 
         let fm = FileManager.default
-        guard let dir = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        // 有 App Group 就写共享容器（宿主 App 可读），否则落沙盒 Documents
+        let dir = fm.containerURL(forSecurityApplicationGroupIdentifier: KeyboardSettings.Keys.appGroupID)
+            ?? fm.urls(for: .documentDirectory, in: .userDomainMask).first
+        guard let dir else { return }
         let url = dir.appendingPathComponent("diag.log")
         let line = "\(Date().timeIntervalSince1970) \(s)\n"
         guard let data = line.data(using: .utf8) else { return }

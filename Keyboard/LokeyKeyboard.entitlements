@@ -2,9 +2,18 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>com.apple.security.application-groups</key>
-	<array>
-		<string>group.com.lokeyt9.keyboard</string>
-	</array>
+	<!--
+	  诊断构建：故意留空。
+
+	  原因：App Group 是「付费开发者账号才可用的能力」。
+	  重签名（全能签 / 免费 Apple ID）的描述文件里不含 group.com.lokeyt9.keyboard，
+	  扩展的 entitlements 与描述文件不匹配时，iOS 会在启动扩展的瞬间把它杀掉，
+	  表现就是「选中键盘 → 立刻弹回原键盘 → 没有任何日志」。
+	  宿主 App 不受影响，所以现象看起来像代码问题。
+
+	  要恢复共享容器（拿到付费账号 / 正式签名后）：
+	    cp Keyboard/LokeyKeyboard.appgroup.entitlements.bak Keyboard/LokeyKeyboard.entitlements
+	    cp App/LokeyT9.appgroup.entitlements.bak      App/LokeyT9.entitlements
+	-->
 </dict>
 </plist>
